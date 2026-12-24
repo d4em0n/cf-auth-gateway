@@ -93,3 +93,31 @@ test('workerd preserves a declared Open WebUI browser proof and rejects nested a
   });
   assert.equal(invalid.status, 400);
 });
+
+test('actual workerd applies defaults to omitted public contracts and preserves explicitly allowed query', async (t) => {
+  const changed = structuredClone(profile);
+  changed.routes.push({ access: 'public', methods: ['POST'], exact: ['/empty'] });
+  const runtime = await runtimeGateway(origin, { profile: changed });
+  t.after(() => runtime.dispose());
+  for (const [url, init, status] of [
+    ['/empty', { method: 'POST', body: 'x' }, 413],
+    ['/empty', { method: 'POST' }, 200],
+    ['/login?unknown=1', {}, 400],
+    ['/login', { headers: { 'Next-Action': 'fixture' } }, 400],
+    ['/assets/app.js?v=1', {}, 200],
+    ['/assets/app.js?v=1&v=2', {}, 400],
+    [
+      '/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"username":"u","password":"p","unknown":1}',
+      },
+      400,
+    ],
+  ]) {
+    const response = await runtime.dispatchFetch('https://app.fixture.test' + url, init);
+    assert.equal(response.status, status, url);
+    await response.arrayBuffer();
+  }
+});

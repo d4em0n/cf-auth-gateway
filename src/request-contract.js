@@ -1,3 +1,5 @@
+import { MAX_QUERY_BYTES } from './request-contract-profile.js';
+
 const BODY_TIMEOUT_MS = 5000;
 
 // Inspect structure before JSON.parse. Arrays, deep nesting and duplicate decoded
@@ -50,7 +52,7 @@ function validJson(value, schema) {
     if (typeof field === 'number' && !Number.isFinite(field)) return false;
     const property = properties.get(fold(name));
     if (!property) {
-      if (schema.additionalProperties === false || (field !== null && typeof field === 'object'))
+      if (schema.additionalProperties !== true || (field !== null && typeof field === 'object'))
         return false;
       continue;
     }
@@ -77,8 +79,39 @@ function failure(status, message) {
   return { status, message };
 }
 
+// Never use a forgiving decoder for the pre-auth allowlist. Names are literal,
+// unique and case-sensitive; values may use normal form URL encoding.
+function validQuery(url, fields) {
+  const raw = new URL(url).search.slice(1);
+  if (!raw) return true;
+  if (raw.length > MAX_QUERY_BYTES || raw.includes(';')) return false;
+  const seen = new Set();
+  const entries = raw.split('&');
+  for (const entry of entries) {
+    const separator = entry.indexOf('=');
+    if (separator < 1) return false;
+    const name = entry.slice(0, separator);
+    if (!Object.hasOwn(fields, name) || seen.has(name)) return false;
+    seen.add(name);
+    try {
+      const value = decodeURIComponent(entry.slice(separator + 1).replaceAll('+', ' '));
+      if (value.length > fields[name].maxLength) return false;
+      for (let i = 0; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        if (code < 32 || code === 127) return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Read only contracted public bodies, with bounded memory and read time. */
 export async function enforceRequestContract(request, contract) {
+  if (!validQuery(request.url, contract.query ?? {})) {
+    return failure(400, 'Invalid query parameters');
+  }
   if ((contract.denyHeaders ?? []).some((name) => request.headers.has(name))) {
     return failure(400, 'Forbidden request header');
   }
@@ -89,13 +122,18 @@ export async function enforceRequestContract(request, contract) {
       return failure(415, 'Unsupported Content-Type');
     }
   }
-  if (contract.maxBodyBytes === undefined) return { request };
+  const limit = contract.maxBodyBytes ?? 0;
   const encoding = request.headers.get('Content-Encoding');
   if (encoding && encoding.trim().toLowerCase() !== 'identity') {
     return failure(415, 'Unsupported Content-Encoding');
   }
+  const declared = request.headers.get('Content-Length');
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit))
+    return failure(413, 'Request body too large or invalid length');
+  // Asset requests with no stream need not allocate or start a timeout.
+  if (!request.body && !contract.json) return { request };
   const reader = request.body?.getReader();
-  const bytes = new Uint8Array(contract.maxBodyBytes);
+  const bytes = new Uint8Array(limit);
   let length = 0;
   let timer;
   const timeout = new Promise((_, reject) => {
@@ -106,7 +144,7 @@ export async function enforceRequestContract(request, contract) {
       while (true) {
         const { done, value } = await Promise.race([reader.read(), timeout]);
         if (done) break;
-        if (length + value.byteLength > contract.maxBodyBytes) {
+        if (length + value.byteLength > limit) {
           void reader.cancel().catch(() => {});
           return failure(413, 'Request body too large');
         }

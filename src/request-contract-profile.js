@@ -1,5 +1,7 @@
 const MAX_BODY_BYTES = 65_536;
 const TYPES = ['string', 'number', 'integer', 'boolean', 'null'];
+export const MAX_QUERY_BYTES = 4096;
+const DEFAULT_DENY_HEADERS = ['Next-Action', 'X-Middleware-Subrequest'];
 const MEDIA_TYPE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/;
 
 function object(value, fields, label) {
@@ -11,8 +13,60 @@ function object(value, fields, label) {
   }
 }
 
+// Shared effective policy for the Worker and the build-time exposure report.
+export function effectiveRequestContract(contract = {}) {
+  const closeObject = (schema) => ({
+    ...schema,
+    additionalProperties: schema.additionalProperties ?? false,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).map(([name, property]) => [
+        name,
+        property.type === 'object' ? closeObject(property) : property,
+      ]),
+    ),
+  });
+  return {
+    ...contract,
+    maxBodyBytes: contract.maxBodyBytes ?? 0,
+    query: contract.query ?? {},
+    denyHeaders: [
+      ...new Set(
+        [...DEFAULT_DENY_HEADERS, ...(contract.denyHeaders ?? [])].map((name) =>
+          name.toLowerCase(),
+        ),
+      ),
+    ].sort(),
+    ...(contract.json ? { json: closeObject(contract.json) } : {}),
+  };
+}
+
 export function validateRequestContract(contract, label) {
-  object(contract, ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders'], label);
+  object(
+    contract,
+    ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders', 'query', 'allowOpaqueBody'],
+    label,
+  );
+  if (contract.query !== undefined) {
+    object(contract.query, Object.keys(contract.query ?? {}), `${label}.query`);
+    const fields = Object.entries(contract.query);
+    if (fields.length > 32) throw new Error(`${label}.query has too many fields`);
+    for (const [name, field] of fields) {
+      if (
+        !/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(name) ||
+        ['__proto__', 'constructor', 'prototype', '_method'].includes(name.toLowerCase())
+      )
+        throw new Error(`${label}.query has an invalid field name`);
+      object(field, ['maxLength'], `${label}.query.${name}`);
+      if (
+        !Number.isInteger(field.maxLength) ||
+        field.maxLength < 0 ||
+        field.maxLength > MAX_QUERY_BYTES
+      )
+        throw new Error(
+          `${label}.query.${name}.maxLength must be between 0 and ${MAX_QUERY_BYTES}`,
+        );
+    }
+  }
   if (contract.denyHeaders !== undefined) {
     if (
       !Array.isArray(contract.denyHeaders) ||
@@ -47,9 +101,26 @@ export function validateRequestContract(contract, label) {
   ) {
     throw new Error(`${label} body validation requires maxBodyBytes`);
   }
+  if (contract.allowOpaqueBody !== undefined && typeof contract.allowOpaqueBody !== 'boolean')
+    throw new Error(`${label}.allowOpaqueBody must be boolean`);
+  if (
+    contract.allowOpaqueBody === true &&
+    (!(contract.maxBodyBytes > 0) || !contract.contentTypes || contract.json)
+  )
+    throw new Error(
+      `${label}.allowOpaqueBody requires a positive body limit, explicit contentTypes and no JSON schema`,
+    );
+  if (
+    contract.maxBodyBytes > 0 &&
+    (!contract.contentTypes || (!contract.json && contract.allowOpaqueBody !== true))
+  )
+    throw new Error(
+      `${label} positive body limit requires contentTypes and a JSON schema or explicit allowOpaqueBody`,
+    );
   if (contract.json === undefined) return;
   if (
-    !contract.contentTypes?.every(
+    !contract.contentTypes ||
+    !contract.contentTypes.every(
       (type) => type === 'application/json' || /^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(type),
     ) ||
     contract.maxBodyBytes === 0
@@ -84,7 +155,7 @@ function validateObjectSchema(schema, label, depth) {
   ) {
     throw new Error(`${label}.additionalProperties must be boolean`);
   }
-  if (depth === 2 && schema.additionalProperties !== false) {
+  if (depth === 2 && schema.additionalProperties === true) {
     throw new Error(`${label} child objects must reject additional properties`);
   }
   object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.properties`);

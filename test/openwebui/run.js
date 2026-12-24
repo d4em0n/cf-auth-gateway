@@ -159,7 +159,10 @@ try {
   );
   await blocked('/api/v1/auths/signout', { method: 'POST', body: '{}' }, 413);
   await blocked('/api/config', { headers: { 'X-Middleware-Subrequest': 'fixture' } }, 400);
-  console.log('PASS: 24 pre-auth negative cases, zero origin requests');
+  await blocked('/api/config?unknown=1', {}, 400);
+  await blocked('/static/favicon.png?v=1&v=2', {}, 400);
+  await blocked('/auth', { headers: { 'Next-Action': 'fixture' } }, 400);
+  console.log('PASS: 27 pre-auth negative cases, zero origin requests');
   for (const path of [
     '/',
     '/auth',

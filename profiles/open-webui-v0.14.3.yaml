@@ -19,15 +19,9 @@ routes:
     prefix:
       - /_app/immutable/
       - /static/
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: public
     methods: [GET]
     exact: [/api/config]
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: auth_flow
     methods: [POST]
     exact: [/api/v1/auths/signin]
@@ -35,11 +29,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 8192
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [email, password]
-        additionalProperties: false
         properties:
           email: { type: string, maxLength: 320 }
           password: { type: string, maxLength: 1024 }
@@ -50,11 +42,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 2048
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [request_id]
-        additionalProperties: false
         properties:
           request_id: { type: string, maxLength: 36 }
           socket_id: { type: string, nullable: true, maxLength: 128 }
@@ -62,7 +52,6 @@ routes:
             type: object
             nullable: true
             required: [issued_at, signature]
-            additionalProperties: false
             properties:
               issued_at: { type: integer }
               signature: { type: string, maxLength: 88 }
@@ -71,9 +60,6 @@ routes:
     methods: [POST]
     exact: [/api/v1/auths/signout, /api/v1/auths/mfa/challenge]
     rateLimit: true
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: auth_flow
     methods: [POST]
     exact: [/api/v1/auths/mfa/enroll/start]
@@ -81,11 +67,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 1024
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [challenge_token]
-        additionalProperties: false
         properties:
           challenge_token: { type: string, maxLength: 160 }
   - access: auth_flow
@@ -95,11 +79,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 2048
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [challenge_token, code]
-        additionalProperties: false
         properties:
           challenge_token: { type: string, maxLength: 160 }
           code: { type: string, maxLength: 128 }
@@ -111,11 +93,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 1024
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [challenge_token, reset_token]
-        additionalProperties: false
         properties:
           challenge_token: { type: string, maxLength: 160 }
           reset_token: { type: string, maxLength: 160 }

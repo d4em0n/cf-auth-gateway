@@ -1,5 +1,11 @@
 name: Isolated Open WebUI compatibility
 on:
+  pull_request:
+    paths:
+      - 'profiles/open-webui-v0.14.3.yaml'
+      - 'test/openwebui/**'
+      - 'src/**'
+      - '.github/workflows/openwebui.yml'
   workflow_dispatch:
 permissions:
   contents: read

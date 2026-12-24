@@ -26,9 +26,6 @@ routes:
       - /_app/version.json
       - /custom.css
     prefix: [/_app/immutable/]
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: public
     methods: [GET]
     exact:
@@ -39,9 +36,6 @@ routes:
       - /api/server/features
       - /api/server/media-types
       - /api/public/config
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: auth_flow
     methods: [POST]
     exact: [/api/auth/login]
@@ -49,11 +43,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 8192
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [email, password]
-        additionalProperties: false
         properties:
           email: { type: string, maxLength: 320 }
           password: { type: string, maxLength: 1024 }

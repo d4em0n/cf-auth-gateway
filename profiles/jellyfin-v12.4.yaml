@@ -10,9 +10,6 @@ routes:
     methods: [GET, HEAD]
     exact: [/, /web, /web/index.html, /favicon.ico, /robots.txt]
     prefix: [/web/]
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: public
     methods: [GET]
     caseInsensitiveExact: true
@@ -25,17 +22,11 @@ routes:
         /Branding/Css,
         /QuickConnect/Enabled,
       ]
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: auth_flow
     methods: [POST]
     caseInsensitiveExact: true
     exact: [/System/Ping]
     rateLimit: true
-    request:
-      maxBodyBytes: 0
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
   - access: auth_flow
     methods: [POST]
     caseInsensitiveExact: true
@@ -44,12 +35,10 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 8192
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         caseInsensitiveProperties: true
         required: [Username, Pw]
-        additionalProperties: false
         properties:
           Username: { type: string, maxLength: 256 }
           Pw: { type: string, maxLength: 1024 }

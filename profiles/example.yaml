@@ -17,6 +17,9 @@ routes:
       - HEAD
     prefix:
       - /assets/
+    request:
+      query:
+        v: { maxLength: 64 }
   - access: public
     methods:
       - GET
@@ -28,6 +31,15 @@ routes:
     exact:
       - /api/auth/login
     rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 8192
+      json:
+        type: object
+        required: [email, password]
+        properties:
+          email: { type: string, maxLength: 320 }
+          password: { type: string, maxLength: 1024 }
   - access: auth_flow
     methods:
       - POST

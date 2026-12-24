@@ -1,5 +1,6 @@
 // Build-time tooling only. The Worker does not import this module.
 import { isDeepStrictEqual } from 'node:util';
+import { effectiveRequestContract } from '../src/request-contract-profile.js';
 
 function matchers(route) {
   return [
@@ -43,11 +44,15 @@ export function auditPolicy(profile) {
           ...matcher,
           access: route.access,
           rateLimited: route.rateLimit === true,
-          requestContract: route.request ?? null,
+          requestContract:
+            profile.schemaVersion === 2 ? effectiveRequestContract(route.request) : null,
         });
       }
     }
-    if (!route.request) findings.push({ rule: index, code: 'NO_REQUEST_CONTRACT' });
+    if (profile.schemaVersion === 1) findings.push({ rule: index, code: 'NO_REQUEST_CONTRACT' });
+    if (route.request?.allowOpaqueBody) findings.push({ rule: index, code: 'OPAQUE_PUBLIC_BODY' });
+    if (route.request?.json?.additionalProperties === true)
+      findings.push({ rule: index, code: 'OPEN_JSON_OBJECT' });
     if (route.access === 'auth_flow' && !route.rateLimit)
       findings.push({ rule: index, code: 'NO_GATEWAY_AUTH_RATE_LIMIT' });
     for (const path of route.prefix ?? [])

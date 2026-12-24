@@ -178,7 +178,7 @@ test('primitive fields, optional fields and additionalProperties follow the decl
   );
 });
 
-test('header-only contracts and uncontracted public/protected bodies remain unread', async () => {
+test('legacy public and protected bodies remain unread; header-only v2 contracts default to zero bytes', async () => {
   const environment = {
     ORIGIN_URL: 'https://origin.fixture.test',
     ORIGIN_GATEWAY_SECRET: 'test-secret-with-at-least-32-characters',
@@ -200,11 +200,6 @@ test('header-only contracts and uncontracted public/protected bodies remain unre
         { highWaterMark: 0 },
       ),
     });
-  const headersOnly = create('/auth/login');
-  assert.equal(
-    (await enforceRequestContract(headersOnly, { denyHeaders: ['Next-Action'] })).request,
-    headersOnly,
-  );
   const legacy = await loadProfile(new URL('../profiles/test-server.json', import.meta.url));
   const gateway = createGateway(legacy, { fetchUpstream: async () => new Response('untouched') });
   const publicProfile = structuredClone(legacy);
@@ -223,6 +218,14 @@ test('header-only contracts and uncontracted public/protected bodies remain unre
     200,
   );
   assert.equal(reads, 0);
+  const headersOnly = new Request('https://app.fixture.test/auth/login', {
+    method: 'POST',
+    body: 'x',
+  });
+  assert.equal(
+    (await enforceRequestContract(headersOnly, { denyHeaders: ['Next-Action'] })).status,
+    413,
+  );
 });
 
 test('safe YAML loader rejects duplicates, aliases, tags, multiple documents and unknown fields', async () => {
@@ -335,7 +338,122 @@ test('public POST contracts and size-only opaque bodies work without authenticat
     {
       maxBodyBytes: 4,
       contentTypes: ['application/octet-stream'],
+      allowOpaqueBody: true,
     },
   );
   assert.deepEqual(new Uint8Array(await result.request.arrayBuffer()), bytes);
+});
+
+test('omitted and empty v2 request contracts reject all body bytes, queries and default framework headers', async () => {
+  const env = {
+    ORIGIN_URL: 'https://origin.fixture.test',
+    ORIGIN_GATEWAY_SECRET: 'test-secret-with-at-least-32-characters',
+    HMAC_SECRET: 'test-hmac-with-at-least-32-characters',
+  };
+  for (const requestContract of [undefined, {}, { denyHeaders: [] }]) {
+    const changed = structuredClone(profile);
+    changed.routes = [
+      { access: 'public', methods: ['GET', 'POST'], exact: ['/public'], request: requestContract },
+    ];
+    let calls = 0;
+    const gateway = createGateway(changed, {
+      fetchUpstream: async () => {
+        calls++;
+        return new Response('ok');
+      },
+    });
+    for (const [path, init, expected] of [
+      ['/public', { method: 'POST', body: '{}' }, 413],
+      ['/public', { method: 'POST', body: ' ', headers: { 'Content-Length': '0' } }, 413],
+      ['/public', { method: 'POST', headers: { 'Content-Length': '1' } }, 413],
+      ['/public', { headers: { 'Content-Encoding': 'gzip' } }, 415],
+      ['/public', { headers: { 'Next-Action': '' } }, 400],
+      ['/public', { headers: { 'X-Middleware-Subrequest': 'fixture' } }, 400],
+      ['/public?unknown=1', {}, 400],
+      ['/public?unknown=1', { headers: { Authorization: 'Bearer fixture' } }, 400],
+    ]) {
+      const response = await gateway(new Request('https://app.fixture.test' + path, init), env);
+      assert.equal(response.status, expected, path);
+      assert.equal(calls, 0);
+    }
+    for (const init of [{}, { method: 'POST' }, { method: 'POST', body: '' }]) {
+      assert.equal(
+        (await gateway(new Request('https://app.fixture.test/public', init), env)).status,
+        200,
+      );
+    }
+    assert.equal(calls, 3);
+  }
+});
+
+test('query opt-in is bounded, literal, unique and preserves accepted URL', async () => {
+  const contract = { query: { v: { maxLength: 4 } } };
+  for (const [query, accepted] of [
+    ['', true],
+    ['?v=1', true],
+    ['?v=a+b', true],
+    ['?v=%E2%98%83', true],
+    ['?v=', true],
+    ['?v=12345', false],
+    ['?v=x&v=y', false],
+    ['?v=x&%76=y', false],
+    ['?V=x', false],
+    ['?v[]=x', false],
+    ['?v=%ff', false],
+    ['?v=%', false],
+    ['?v=%00', false],
+    ['?v=x;y=z', false],
+    ['?v=x&', false],
+    ['?v', false],
+    ['?v=x&unknown=y', false],
+    ['?v=' + 'a'.repeat(4096), false],
+  ]) {
+    const request = new Request('https://app.fixture.test/assets/app.js' + query);
+    const result = await enforceRequestContract(request, contract);
+    assert.equal(Boolean(result.request), accepted, query);
+    if (accepted) assert.equal(result.request.url, request.url);
+  }
+});
+
+test('schema closes omitted root/child additionalProperties and unsafe configuration fails at startup', async () => {
+  const closed = {
+    ...contract,
+    json: {
+      type: 'object',
+      required: ['child'],
+      properties: { child: { type: 'object', properties: { field: { type: 'string' } } } },
+    },
+  };
+  const changed = structuredClone(profile);
+  changed.routes[0].request = closed;
+  assert.doesNotThrow(() => validateProfile(changed));
+  for (const [body, accepted] of [
+    ['{"child":{"field":"ok"}}', true],
+    ['{"child":{"field":"ok","extra":1}}', false],
+    ['{"child":{},"extra":1}', false],
+  ]) {
+    assert.equal(
+      Boolean((await enforceRequestContract(makeRequest(body), closed)).request),
+      accepted,
+    );
+  }
+  for (const invalid of [
+    { maxBodyBytes: 10 },
+    { maxBodyBytes: 10, contentTypes: ['application/json'] },
+    { maxBodyBytes: 10, allowOpaqueBody: true },
+    { allowOpaqueBody: true },
+    { query: { v: {} } },
+    { query: { v: { maxLength: 4097 } } },
+    { query: { 'v[]': { maxLength: 1 } } },
+    { query: { _method: { maxLength: 10 } } },
+  ]) {
+    changed.routes[0].request = invalid;
+    assert.throws(() => validateProfile(changed));
+  }
+  changed.routes[0].request = {
+    maxBodyBytes: 4,
+    contentTypes: ['application/octet-stream'],
+    allowOpaqueBody: true,
+  };
+  assert.doesNotThrow(() => validateProfile(changed));
 });

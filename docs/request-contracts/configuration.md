@@ -2,11 +2,11 @@
 
 Contracts reduce the input formats exposed to unauthenticated callers. They run **only** after an explicit `public` or `auth_flow` route matches, before that route's existing rate limiter and origin forwarding. Backend authentication, MFA checks, sessions and authorization still apply. A credential supplied on a public route does not skip its contract.
 
-Protected requests never enter the contract validator, including uploads, binary bodies and chat streams. WebSocket upgrades retain the existing protected authentication gate, even on a public path. Public GET/HEAD assets have no contracts in the supplied profiles and are forwarded without body inspection.
+Protected requests never enter the contract validator, including uploads, binary bodies and chat streams. WebSocket upgrades retain the existing protected authentication gate, even on a public path. Every schema-v2 public route receives a contract, even when no request block is declared. Bodyless asset requests with no stream take the zero-allocation body fast path.
 
 ## YAML profile
 
-Schema 2 retains the existing top-level metadata, ordered routes, credential schemes, retention and validator configuration. It adds only optional `request` blocks. `routes` is still an ordered array, directory matching uses `prefix`, and unspecified paths remain protected. There is no `application` wrapper, `rules` wrapper or route `id` field.
+Schema 2 retains the existing top-level metadata, ordered routes, credential schemes, retention and validator configuration. It adds optional `request` overrides of a fail-closed baseline. `routes` is still an ordered array, directory matching uses `prefix`, and unspecified paths remain protected. There is no `application` wrapper, `rules` wrapper or route `id` field.
 
 This complete example can be copied and adapted for another application's verified login and validator:
 
@@ -29,11 +29,9 @@ routes:
     request:
       contentTypes: [application/json]
       maxBodyBytes: 8192
-      denyHeaders: [Next-Action, X-Middleware-Subrequest]
       json:
         type: object
         required: [email, password]
-        additionalProperties: false
         properties:
           email:
             type: string
@@ -44,8 +42,6 @@ routes:
   - access: auth_flow
     methods: [POST]
     exact: [/api/auth/refresh]
-    request:
-      maxBodyBytes: 0
 credentials:
   - id: access-token
     type: bearer
@@ -61,26 +57,38 @@ Profiles load at build time using pinned `yaml`, YAML 1.2 core types and strict 
 
 ## Every supported request property
 
-| Property       | Meaning and default                                                                                                                                                                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`      | Optional object on a public/auth_flow route. Omitted or `{}` means no request checks and no body read. Unrecognized properties fail profile validation.                                                                                                               |
-| `contentTypes` | Optional nonempty list of at most 16 literal lowercase media types, without wildcards or parameters. Requires `maxBodyBytes`. When omitted, no Content-Type restriction applies.                                                                                      |
-| `maxBodyBytes` | Optional integer 0–65536, inclusive. Checks actual received bytes, independent of Content-Length. Zero requires a completely empty body, including no whitespace or `{}`. Omitted means no body read and is permitted only when `contentTypes` and `json` are absent. |
-| `denyHeaders`  | Optional list of at most 32 literal HTTP header names, letters/digits/hyphens. Presence is forbidden regardless of value, including empty values. Matching is case-insensitive. No wildcard/prefix rules. Default is no extra header restrictions.                    |
-| `json`         | Optional bounded-object schema described below. Requires positive `maxBodyBytes` and JSON-only `contentTypes`: `application/json` or explicitly named `application/<name>+json`.                                                                                      |
+| Property          | Meaning and default                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`         | Optional override on public/auth_flow routes. Omitted or `{}` means strict defaults, not passthrough. Unknown properties fail profile validation.                                          |
+| `maxBodyBytes`    | Integer 0–65536. Default **0**, including no whitespace or `{}`. Checks actual received bytes, not just Content-Length.                                                                    |
+| `contentTypes`    | Nonempty list of at most 16 literal lowercase media types. Required for positive body limits. Bodyless requests do not need a media type.                                                  |
+| `json`            | Bounded JSON object contract. Requires positive `maxBodyBytes` and JSON-only `contentTypes` (`application/json` or explicit `application/<name>+json`).                                    |
+| `allowOpaqueBody` | Defaults to false. Explicit true permits bounded unparsed bytes with positive size and explicit media types, without a JSON schema. Review this exception carefully.                       |
+| `query`           | Defaults to an empty mapping (reject all parameters). Map up to 32 literal ASCII names to `{ maxLength: N }`; N is 0–4096 UTF-16 code units.                                               |
+| `denyHeaders`     | Add up to 32 literal case-insensitive header names to the default deny list (`Next-Action`, `X-Middleware-Subrequest`). Empty values also rejected; an empty list cannot disable defaults. |
 
-A size-only contract buffers bounded bytes but does not parse them. It can require an empty body or bound an opaque body. It does not parse multipart or inspect binary content. A header-only contract does not read the body.
+Example for a verified asset cache-busting parameter:
+
+```yaml
+request:
+  query:
+    v: { maxLength: 64 }
+```
+
+The encoded query is bounded to 4096 bytes (URL ASCII representation). Parameters must be literal, unique, case-sensitive names with an equals sign. Unknown, encoded or bracketed names, duplicate keys, malformed UTF-8/percent escapes, control characters, raw semicolon separators and empty segments are rejected. Values may be normally URL encoded; accepted URLs are not reserialized. A query declaration permits a field, not arbitrary routing semantics: confirm the upstream interpretation. The gateway still rejects method overrides globally.
+
+A positive body opt-in must declare a schema or explicitly specify `allowOpaqueBody: true`; size alone is not validation. Opaque bytes are not parsed and are unsuitable for arbitrary unauthenticated uploads.
 
 ## JSON properties and rules
 
-| Property                      | Meaning and default                                                                                                                                                                                                                                                                                                                    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `json.type`                   | Required literal `object`. Arrays are rejected. A child object is allowed only at an explicitly declared property, with no deeper nesting.                                                                                                                                                                                             |
-| `json.properties`             | Required mapping of up to 64 allowed/configured field names to primitive or explicitly declared child-object definitions. Names use letters/digits/underscore/hyphen, start with letter/underscore and have at most 64 characters.                                                                                                     |
-| `json.required`               | Optional list of unique names declared in `properties`. Presence is checked using own properties. Default: all fields optional.                                                                                                                                                                                                        |
-| `json.additionalProperties`   | Optional boolean, default `true`. Set `false` to reject any undeclared field. Even when allowed, additional fields must be flat primitive values.                                                                                                                                                                                      |
-| `properties.<name>.type`      | Required type: `string`, `number`, `integer`, `boolean`, quoted `'null'`, or `object` for one child level. Child objects require their own `properties`, optional `required`, and `additionalProperties: false`. No arrays, coercion, patterns, ranges or defaults. Numbers must be finite; integers must be JavaScript safe integers. |
-| `properties.<name>.maxLength` | Optional integer 0–65536, only for strings. Counts JavaScript UTF-16 code units; an emoji typically counts as two. Raw body limits count UTF-8 bytes separately.                                                                                                                                                                       |
+| Property                      | Meaning and default                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `json.type`                   | Required literal `object`. Arrays are rejected. A child object is allowed only at an explicitly declared property, with no deeper nesting.                                                                                                                                                                                                    |
+| `json.properties`             | Required mapping of up to 64 allowed/configured field names to primitive or explicitly declared child-object definitions. Names use letters/digits/underscore/hyphen, start with letter/underscore and have at most 64 characters.                                                                                                            |
+| `json.required`               | Optional list of unique names declared in `properties`. Presence is checked using own properties. Default: all fields optional.                                                                                                                                                                                                               |
+| `json.additionalProperties`   | Optional boolean, default **false**. Set true explicitly on the root only to allow undeclared flat primitive values. An undeclared object or array is still rejected.                                                                                                                                                                         |
+| `properties.<name>.type`      | Required type: `string`, `number`, `integer`, `boolean`, quoted `'null'`, or `object` for one child level. Child objects require their own `properties` and optional `required`; additional fields are always rejected. No arrays, coercion, patterns, ranges or defaults. Numbers must be finite; integers must be JavaScript safe integers. |
+| `properties.<name>.maxLength` | Optional integer 0–65536, only for strings. Counts JavaScript UTF-16 code units; an emoji typically counts as two. Raw body limits count UTF-8 bytes separately.                                                                                                                                                                              |
 
 For a case-insensitive backend, `json.caseInsensitiveProperties: true` explicitly folds root property names when comparing schema, required fields, duplicate decoded keys and reserved names. It does not change forwarded bytes or child-schema matching. The default remains case-sensitive.
 
@@ -94,7 +102,7 @@ Body reads have a fixed five-second deadline, independent of the backend credent
 
 | Status | Cause                                                            |
 | ------ | ---------------------------------------------------------------- |
-| 400    | Forbidden header or invalid JSON/fields                          |
+| 400    | Forbidden header, query or invalid JSON/fields                   |
 | 408    | Body read failure, cancellation or five-second deadline          |
 | 413    | Actual body exceeds configured size                              |
 | 415    | Unsupported/missing Content-Type or unsupported Content-Encoding |

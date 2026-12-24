@@ -242,6 +242,10 @@ try {
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ' '.repeat(8193) },
     413,
   );
+  const publicPath = isImmich ? '/api/server/version' : '/System/Info/Public';
+  await blocked(publicPath + '?unknown=1', {}, 400);
+  await blocked(publicPath, { headers: { 'Next-Action': 'fixture' } }, 400);
+  await blocked(loginPath + '?unknown=1', { method: 'POST', ...json(loginBody) }, 400);
   console.log(`PASS: ${blockedCount} pre-auth negative cases, zero origin calls`);
   for (const path of isImmich
     ? [
