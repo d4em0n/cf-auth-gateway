@@ -74,3 +74,16 @@ Use a separate staging hostname first. [Deployment instructions](docs/deployment
 The [threat model](docs/threat-model.md) describes the boundary. A Cloudflare IP allowlist or global Authenticated Origin Pulls certificate does **not** identify this Worker. Keep raw app ports private and reject origin requests without the gateway secret on every path and alternate virtual host. Never remove backend authentication.
 
 See [all documentation](docs/README.md), [test-suite details](test/README.md), and [real LibreChat test setup](docs/librechat/testing.md).
+
+## Build-time policy audit
+
+The Worker still uses the existing request path. The build and CI reject overlapping schema-v2 rules for the same method (including exact/prefix and opted-in case-insensitive overlaps), avoiding unintended first-match precedence. Legacy schema-v1 reports overlap warnings without changing its behavior.
+
+```sh
+# JSON report for all profiles or a selected profile
+npm run audit -- profiles/immich-v4.0.1.yaml
+# Compare two reviewed candidate policies
+npm run audit -- --compare old.yaml new.yaml
+```
+
+The report enumerates each non-authenticated route declaration, its method, contract and rate-limit flag, plus fixed credential validators and known gaps. Public prefixes count as method/prefix declarations, **not** as a measured number of upstream endpoints. A route with no request contract or gateway rate limiter is a review finding, not necessarily a vulnerability. The comparison shows added/removed declarations and changed contracts or validator/credential-policy/retention settings; it does not infer upstream behavior or automatically approve exceptions. Keep actual app integration tests and human review as the compatibility gate. No audit code or extra dependencies are shipped in the Worker.
