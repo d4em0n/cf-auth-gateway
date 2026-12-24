@@ -1,0 +1,22 @@
+name: Nginx origin guard
+on:
+  pull_request:
+    paths:
+      - 'docs/deployment/origin.md'
+      - 'test/origin/**'
+      - '.github/workflows/origin-guard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nginx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nginx and OpenSSL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx openssl
+      - name: Exercise documented guard against disposable HTTPS origin
+        run: python3 test/origin/nginx_guard.py
