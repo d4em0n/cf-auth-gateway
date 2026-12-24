@@ -50,11 +50,11 @@ CI runs formatting/lint, strict profile validation, unit/security/real-HTTP test
 | `src/origin.js`                   | Origin secret, headers, redirects and streaming proxy     |
 | `scripts/prepare-worker.js`       | Build a selected profile into the Worker entry point      |
 
-`profiles/example.yaml` is illustrative. `profiles/test-server.yaml` and its HTTP fixture remain independent generic tests. `profiles/librechat-v0.8.9.yaml` targets the source-inspected and staging-tested LibreChat version. Original schema-v1 JSON profiles remain supported as compatibility snapshots; existing deployed Workers change only after a deliberate rebuild/deployment.
+`profiles/example.yaml` is illustrative. `profiles/test-server.yaml` and its HTTP fixture remain independent generic tests. `profiles/librechat-v0.8.9.yaml` targets the source-inspected and staging-tested LibreChat version. `profiles/open-webui-v0.14.3.yaml` targets native browser sessions in Open WebUI 0.14.3; see the [local integration evidence and limitations](docs/open-webui/README.md). Original schema-v1 JSON profiles remain supported as compatibility snapshots; existing deployed Workers change only after a deliberate rebuild/deployment.
 
 ## YAML request contracts
 
-Schema-v2 YAML profiles optionally embed `request` in public/authentication-flow rules. Contracts bound actual body bytes, restrict Content-Type, validate flat JSON fields and deny explicitly named framework headers. Valid bytes are forwarded unchanged; invalid requests stop before the backend. Protected bodies and WebSocket authentication retain their existing behavior. YAML is parsed safely at build time and adds no Worker runtime dependency.
+Schema-v2 YAML profiles optionally embed `request` in public/authentication-flow rules. Contracts bound actual body bytes, restrict Content-Type, validate explicitly bounded JSON fields and deny explicitly named framework headers. Valid bytes are forwarded unchanged; invalid requests stop before the backend. Protected bodies and WebSocket authentication retain their existing behavior. YAML is parsed safely at build time and adds no Worker runtime dependency.
 
 ```yaml
 # Fragment of a schemaVersion: 2 profile's routes array

@@ -41,7 +41,7 @@ function assertIdentifier(value, label) {
   }
 }
 
-function assertLiteralPath(path, label, isPrefix = false) {
+function assertLiteralPath(path, label, isPrefix = false, allowTrailingSlash = false) {
   if (typeof path !== 'string' || !/^\/[a-zA-Z0-9/_.-]*$/.test(path)) {
     throw new Error(`${label} must be a literal ASCII URL path`);
   }
@@ -55,7 +55,7 @@ function assertLiteralPath(path, label, isPrefix = false) {
     throw new Error(`${label} prefix must name a specific directory`);
   }
 
-  if (!isPrefix && path.length > 1 && path.endsWith('/')) {
+  if (!isPrefix && !allowTrailingSlash && path.length > 1 && path.endsWith('/')) {
     throw new Error(`${label} exact path must not end in a slash`);
   }
 }
@@ -135,7 +135,7 @@ function validateCredential(credential, index) {
     throw new Error(`${label}.validation supports only GET or POST`);
   }
 
-  assertLiteralPath(validation.path, `${label}.validation.path`);
+  assertLiteralPath(validation.path, `${label}.validation.path`, false, true);
 
   if (
     typeof validation.jsonPath !== 'string' ||

@@ -56,16 +56,27 @@ export function validateRequestContract(contract, label) {
   ) {
     throw new Error(`${label}.json requires JSON contentTypes and a positive maxBodyBytes`);
   }
-  const schema = contract.json;
-  object(schema, ['type', 'required', 'additionalProperties', 'properties'], `${label}.json`);
-  if (schema.type !== 'object') throw new Error(`${label}.json.type must be object`);
+  validateObjectSchema(contract.json, `${label}.json`, 1);
+}
+
+// Explicitly declared child objects only; the root plus one child is sufficient
+// for browser session proofs, and keeps the pre-auth parser bounded.
+function validateObjectSchema(schema, label, depth) {
+  object(schema, ['type', 'required', 'additionalProperties', 'properties', 'nullable'], label);
+  if (schema.type !== 'object') throw new Error(`${label}.type must be object`);
+  if (schema.nullable !== undefined && (depth === 1 || typeof schema.nullable !== 'boolean')) {
+    throw new Error(`${label}.nullable is supported only on child properties`);
+  }
   if (
     schema.additionalProperties !== undefined &&
     typeof schema.additionalProperties !== 'boolean'
   ) {
-    throw new Error(`${label}.json.additionalProperties must be boolean`);
+    throw new Error(`${label}.additionalProperties must be boolean`);
   }
-  object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.json.properties`);
+  if (depth === 2 && schema.additionalProperties !== false) {
+    throw new Error(`${label} child objects must reject additional properties`);
+  }
+  object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.properties`);
   const names = Object.keys(schema.properties);
   if (
     names.length > 64 ||
@@ -75,7 +86,7 @@ export function validateRequestContract(contract, label) {
         ['__proto__', 'constructor', 'prototype'].includes(name),
     )
   ) {
-    throw new Error(`${label}.json.properties has invalid names or more than 64 fields`);
+    throw new Error(`${label}.properties has invalid names or more than 64 fields`);
   }
   if (
     schema.required !== undefined &&
@@ -83,11 +94,20 @@ export function validateRequestContract(contract, label) {
       new Set(schema.required).size !== schema.required.length ||
       schema.required.some((name) => !names.includes(name)))
   ) {
-    throw new Error(`${label}.json.required must name unique declared properties`);
+    throw new Error(`${label}.required must name unique declared properties`);
   }
   for (const [name, property] of Object.entries(schema.properties)) {
-    object(property, ['type', 'maxLength'], `${label}.json.properties.${name}`);
-    if (!TYPES.includes(property.type)) throw new Error(`${label}: unsupported primitive type`);
+    const fieldLabel = `${label}.properties.${name}`;
+    if (property?.type === 'object') {
+      if (depth >= 2) throw new Error(`${fieldLabel}: nested object depth exceeds two`);
+      validateObjectSchema(property, fieldLabel, depth + 1);
+      continue;
+    }
+    object(property, ['type', 'maxLength', 'nullable'], fieldLabel);
+    if (!TYPES.includes(property.type))
+      throw new Error(`${fieldLabel}: unsupported primitive type`);
+    if (property.nullable !== undefined && typeof property.nullable !== 'boolean')
+      throw new Error(`${fieldLabel}: nullable must be boolean`);
     if (
       property.maxLength !== undefined &&
       (property.type !== 'string' ||
@@ -96,7 +116,7 @@ export function validateRequestContract(contract, label) {
         property.maxLength > MAX_BODY_BYTES)
     ) {
       throw new Error(
-        `${label}: maxLength requires a string and an integer between 0 and ${MAX_BODY_BYTES}`,
+        `${fieldLabel}: maxLength requires a string and an integer between 0 and ${MAX_BODY_BYTES}`,
       );
     }
   }

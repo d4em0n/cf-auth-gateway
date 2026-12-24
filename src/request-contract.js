@@ -1,10 +1,9 @@
 const BODY_TIMEOUT_MS = 5000;
 
-// Only flat objects are supported. Inspect structure before JSON.parse so nested
-// input and duplicate decoded keys cannot acquire parser-dependent meanings.
-function parseFlatJson(text) {
-  const keys = new Set();
-  let depth = 0;
+// Inspect structure before JSON.parse. Arrays, deep nesting and duplicate decoded
+// keys (at any object level) cannot acquire parser-dependent meanings.
+function parseBoundedJson(text) {
+  const scopes = [];
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
     if (character === '"') {
@@ -18,15 +17,16 @@ function parseFlatJson(text) {
       while (/[\t\r\n ]/.test(text[next] ?? '') && next < text.length) next += 1;
       if (text[next] === ':') {
         const key = JSON.parse(text.slice(start, index + 1));
-        if (keys.has(key) || ['__proto__', 'constructor', 'prototype'].includes(key))
+        const keys = scopes.at(-1);
+        if (!keys || keys.has(key) || ['__proto__', 'constructor', 'prototype'].includes(key))
           throw new Error('Ambiguous JSON key');
         keys.add(key);
       }
     } else if (character === '{') {
-      depth += 1;
-      if (depth > 1) throw new Error('Nested JSON is unsupported');
+      scopes.push(new Set());
+      if (scopes.length > 2) throw new Error('JSON nesting exceeds two objects');
     } else if (character === '}') {
-      depth -= 1;
+      if (!scopes.pop()) throw new Error('Unbalanced JSON object');
     } else if (character === '[') {
       throw new Error('JSON arrays are unsupported');
     }
@@ -38,12 +38,19 @@ function parseFlatJson(text) {
 }
 
 function validJson(value, schema) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   if ((schema.required ?? []).some((name) => !Object.hasOwn(value, name))) return false;
   for (const [name, field] of Object.entries(value)) {
     if (typeof field === 'number' && !Number.isFinite(field)) return false;
     const property = Object.hasOwn(schema.properties, name) ? schema.properties[name] : undefined;
     if (!property) {
-      if (schema.additionalProperties === false) return false;
+      if (schema.additionalProperties === false || (field !== null && typeof field === 'object'))
+        return false;
+      continue;
+    }
+    if (field === null && property.nullable === true) continue;
+    if (property.type === 'object') {
+      if (!validJson(field, property)) return false;
       continue;
     }
     let matchesType;
@@ -112,7 +119,7 @@ export async function enforceRequestContract(request, contract) {
     try {
       // Fatal decoding rejects invalid UTF-8; a BOM is not JSON whitespace.
       const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(body);
-      if (!validJson(parseFlatJson(text), contract.json))
+      if (!validJson(parseBoundedJson(text), contract.json))
         return failure(400, 'Invalid JSON fields');
     } catch {
       return failure(400, 'Invalid JSON body');

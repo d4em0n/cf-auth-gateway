@@ -72,3 +72,24 @@ test('workerd bounds chunked bodies and counts bytes even without Content-Length
   });
   assert.equal(response.status, 413);
 });
+
+test('workerd preserves a declared Open WebUI browser proof and rejects nested ambiguity', async (t) => {
+  const openWebUI = await loadProfile(
+    new URL('../../profiles/open-webui-v0.14.3.yaml', import.meta.url),
+  );
+  const runtime = await runtimeGateway(origin, { profile: openWebUI });
+  t.after(() => runtime.dispose());
+  const url = 'https://chat.example.com/api/v1/auths/sessions/refresh/browser';
+  const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.11' };
+  const body =
+    ' {"request_id":"fixture", "proof":{"issued_at":123,"signature":"test","public_key":null}}\n';
+  const valid = await runtime.dispatchFetch(url, { method: 'POST', headers, body });
+  assert.equal(valid.status, 200);
+  assert.equal(await valid.text(), body);
+  const invalid = await runtime.dispatchFetch(url, {
+    method: 'POST',
+    headers,
+    body: '{"request_id":"fixture","proof":{"issued_at":123,"signature":"a","signature":"b"}}',
+  });
+  assert.equal(invalid.status, 400);
+});

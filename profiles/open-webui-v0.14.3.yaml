@@ -1,0 +1,137 @@
+schemaVersion: 2
+id: open-webui-v0143
+hostname: chat.example.com
+epoch: 1
+routes:
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /
+      - /auth
+      - /index.html
+      - /manifest.json
+      - /favicon.png
+      - /robots.txt
+      - /opensearch.xml
+      - /_app/version.json
+      - /assets/welcome.webp
+      - /assets/welcome.mp4
+    prefix:
+      - /_app/immutable/
+      - /static/
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: public
+    methods: [GET]
+    exact: [/api/config]
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/signin]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 8192
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [email, password]
+        additionalProperties: false
+        properties:
+          email: { type: string, maxLength: 320 }
+          password: { type: string, maxLength: 1024 }
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/sessions/refresh/browser]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 2048
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [request_id]
+        additionalProperties: false
+        properties:
+          request_id: { type: string, maxLength: 36 }
+          socket_id: { type: string, nullable: true, maxLength: 128 }
+          proof:
+            type: object
+            nullable: true
+            required: [issued_at, signature]
+            additionalProperties: false
+            properties:
+              issued_at: { type: integer }
+              signature: { type: string, maxLength: 88 }
+              public_key: { type: string, nullable: true, maxLength: 88 }
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/signout, /api/v1/auths/mfa/challenge]
+    rateLimit: true
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/mfa/enroll/start]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 1024
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [challenge_token]
+        additionalProperties: false
+        properties:
+          challenge_token: { type: string, maxLength: 160 }
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/mfa/enroll/confirm, /api/v1/auths/mfa/verify]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 2048
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [challenge_token, code]
+        additionalProperties: false
+        properties:
+          challenge_token: { type: string, maxLength: 160 }
+          code: { type: string, maxLength: 128 }
+          recovery: { type: boolean }
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/v1/auths/mfa/recover]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 1024
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [challenge_token, reset_token]
+        additionalProperties: false
+        properties:
+          challenge_token: { type: string, maxLength: 160 }
+          reset_token: { type: string, maxLength: 160 }
+credentials:
+  - id: bearer-session
+    type: bearer
+    validation:
+      method: GET
+      path: /api/v1/auths/
+      jsonPath: id
+  - id: browser-session
+    type: cookie
+    name: token
+    validation:
+      method: GET
+      path: /api/v1/auths/
+      jsonPath: id
+retentionDays: 1
+validationTimeoutMs: 2500
