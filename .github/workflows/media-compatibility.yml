@@ -1,0 +1,44 @@
+name: Isolated media app compatibility
+on:
+  pull_request:
+    paths:
+      - 'profiles/immich-v4.0.1.yaml'
+      - 'profiles/jellyfin-v12.4.yaml'
+      - 'test/media/**'
+      - 'src/**'
+      - '.github/workflows/media-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  immich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify native auth and protected asset transfer against actual Immich 4.0.1
+        run: bash test/media/immich-local.sh
+  jellyfin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install FFmpeg and official portable Jellyfin release
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          mkdir -p "$RUNNER_TEMP/jellyfin"
+          curl -fL --retry 2 'https://repo.jellyfin.org/files/server/linux/latest-stable/amd64/jellyfin_12.4-amd64.tar.gz' -o "$RUNNER_TEMP/jellyfin/jellyfin.tar.gz"
+          tar -xzf "$RUNNER_TEMP/jellyfin/jellyfin.tar.gz" -C "$RUNNER_TEMP/jellyfin"
+      - name: Verify native credentials and actual range stream
+        run: JELLYFIN_BIN="$RUNNER_TEMP/jellyfin/jellyfin/jellyfin" bash test/media/jellyfin-local.sh

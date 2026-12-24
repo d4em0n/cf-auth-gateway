@@ -1,0 +1,45 @@
+# Isolated fixture, based on Immich v4.0.1's release compose file.
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:v4.0.1
+    environment:
+      DB_HOSTNAME: database
+      DB_USERNAME: postgres
+      DB_PASSWORD: FixtureTestOnly12345
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: redis
+      IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
+    volumes:
+      - media-data:/data
+      - cache-data:/cache
+    ports: ['127.0.0.1:18083:2283']
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli ping | grep -q PONG']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    environment:
+      POSTGRES_PASSWORD: FixtureTestOnly12345
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+    volumes: [database-data:/var/lib/postgresql/data]
+    shm_size: 128mb
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d immich']
+      interval: 3s
+      timeout: 5s
+      retries: 40
+volumes:
+  media-data:
+  cache-data:
+  database-data:

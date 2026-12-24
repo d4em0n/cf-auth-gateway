@@ -79,6 +79,10 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         return deny(400, 'WebSocket upgrades require GET');
       }
 
+      const strict = profile.credentialPolicy !== undefined;
+      const extracted = strict ? extractCredential(request, profile) : null;
+      if (extracted?.error) return deny(401, 'Invalid or conflicting credential');
+
       const route = matchRoute(profile, request);
       const isPublicRoute = route.access === 'public' || route.access === 'auth_flow';
 
@@ -101,7 +105,7 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         return proxyRequest(request, environment, origin, fetchUpstream);
       }
 
-      const credential = extractCredential(request, profile);
+      const credential = strict ? extracted : extractCredential(request, profile);
 
       if (!credential || credential.error) {
         return deny(401, 'Authentication required');

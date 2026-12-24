@@ -2,7 +2,7 @@ const BODY_TIMEOUT_MS = 5000;
 
 // Inspect structure before JSON.parse. Arrays, deep nesting and duplicate decoded
 // keys (at any object level) cannot acquire parser-dependent meanings.
-function parseBoundedJson(text) {
+function parseBoundedJson(text, insensitive) {
   const scopes = [];
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
@@ -16,7 +16,8 @@ function parseBoundedJson(text) {
       let next = index + 1;
       while (/[\t\r\n ]/.test(text[next] ?? '') && next < text.length) next += 1;
       if (text[next] === ':') {
-        const key = JSON.parse(text.slice(start, index + 1));
+        const decoded = JSON.parse(text.slice(start, index + 1));
+        const key = insensitive && scopes.length === 1 ? decoded.toLowerCase() : decoded;
         const keys = scopes.at(-1);
         if (!keys || keys.has(key) || ['__proto__', 'constructor', 'prototype'].includes(key))
           throw new Error('Ambiguous JSON key');
@@ -39,10 +40,15 @@ function parseBoundedJson(text) {
 
 function validJson(value, schema) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  if ((schema.required ?? []).some((name) => !Object.hasOwn(value, name))) return false;
+  const fold = (name) => (schema.caseInsensitiveProperties ? name.toLowerCase() : name);
+  const actual = new Set(Object.keys(value).map(fold));
+  if ((schema.required ?? []).some((name) => !actual.has(fold(name)))) return false;
+  const properties = new Map(
+    Object.entries(schema.properties).map(([name, property]) => [fold(name), property]),
+  );
   for (const [name, field] of Object.entries(value)) {
     if (typeof field === 'number' && !Number.isFinite(field)) return false;
-    const property = Object.hasOwn(schema.properties, name) ? schema.properties[name] : undefined;
+    const property = properties.get(fold(name));
     if (!property) {
       if (schema.additionalProperties === false || (field !== null && typeof field === 'object'))
         return false;
@@ -119,7 +125,9 @@ export async function enforceRequestContract(request, contract) {
     try {
       // Fatal decoding rejects invalid UTF-8; a BOM is not JSON whitespace.
       const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(body);
-      if (!validJson(parseBoundedJson(text), contract.json))
+      if (
+        !validJson(parseBoundedJson(text, contract.json.caseInsensitiveProperties), contract.json)
+      )
         return failure(400, 'Invalid JSON fields');
     } catch {
       return failure(400, 'Invalid JSON body');

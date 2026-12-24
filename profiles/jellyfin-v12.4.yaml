@@ -1,0 +1,72 @@
+schemaVersion: 2
+id: jellyfin-v124
+hostname: media.example.com
+epoch: 1
+credentialPolicy:
+  denyHeaders: [X-Emby-Authorization, X-Emby-Token, X-MediaBrowser-Token]
+  denyQuery: [api_key]
+routes:
+  - access: public
+    methods: [GET, HEAD]
+    exact: [/, /web, /web/index.html, /favicon.ico, /robots.txt]
+    prefix: [/web/]
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: public
+    methods: [GET]
+    caseInsensitiveExact: true
+    exact:
+      [
+        /System/Info/Public,
+        /System/Ping,
+        /Users/Public,
+        /Branding/Configuration,
+        /Branding/Css,
+        /QuickConnect/Enabled,
+      ]
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: auth_flow
+    methods: [POST]
+    caseInsensitiveExact: true
+    exact: [/System/Ping]
+    rateLimit: true
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: auth_flow
+    methods: [POST]
+    caseInsensitiveExact: true
+    exact: [/Users/AuthenticateByName]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 8192
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        caseInsensitiveProperties: true
+        required: [Username, Pw]
+        additionalProperties: false
+        properties:
+          Username: { type: string, maxLength: 256 }
+          Pw: { type: string, maxLength: 1024 }
+credentials:
+  - id: media-browser
+    type: parameter
+    scheme: MediaBrowser
+    parameter: Token
+    validation: { method: GET, path: /Users/Me, jsonPath: Id }
+  - id: media-query
+    type: query
+    name: ApiKey
+    caseInsensitive: true
+    validation:
+      method: GET
+      path: /Users/Me
+      jsonPath: Id
+      via: { type: parameter, scheme: MediaBrowser, parameter: Token }
+retentionDays: 1
+validationTimeoutMs: 2500

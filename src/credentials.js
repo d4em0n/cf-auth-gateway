@@ -54,11 +54,117 @@ function extractCookie(request, scheme) {
   return { scheme, value };
 }
 
+const TOKEN_PATTERN = /^[A-Za-z0-9._~+/-]+=*$/;
+
+function rawToken(value, scheme) {
+  if (value === null) return null;
+  if (!value || value.length > MAX_CREDENTIAL_LENGTH || !TOKEN_PATTERN.test(value))
+    return { error: 'Malformed credential' };
+  return { scheme, value };
+}
+
+function extractQuery(request, scheme) {
+  const entries = [...new URL(request.url).searchParams].filter(([name]) =>
+    scheme.caseInsensitive
+      ? name.toLowerCase() === scheme.name.toLowerCase()
+      : name === scheme.name,
+  );
+  if (entries.length > 1) return { error: 'Duplicate query credential' };
+  return rawToken(entries.length ? entries[0][1] : null, scheme);
+}
+
+// Strict subset of parameterized Authorization syntax. A metadata-only header
+// is valid for public login, but is not a credential. Never interpret metadata
+// as identity or forward it to the validation endpoint.
+function extractParameterized(request, scheme) {
+  const header = request.headers.get('Authorization');
+  if (header === null) return null;
+  if (header.length > MAX_CREDENTIAL_LENGTH) return { error: 'Oversized authorization metadata' };
+  const first = header.indexOf(' ');
+  if (first < 0 || header.slice(0, first).toLowerCase() !== scheme.scheme.toLowerCase())
+    return { error: 'Unsupported Authorization header' };
+  const text = header.slice(first + 1);
+  const pattern = / *([A-Za-z][A-Za-z0-9_-]{0,63})=(?:"([^"\r\n]*)"|([A-Za-z0-9._~+/%=-]+))(,|$)/y;
+  const keys = new Set();
+  let token = null;
+  let index = 0;
+  while (index < text.length) {
+    pattern.lastIndex = index;
+    const match = pattern.exec(text);
+    if (!match || keys.has(match[1].toLowerCase()) || keys.size >= 16)
+      return { error: 'Malformed authorization metadata' };
+    const [whole, name, quoted, unquoted, comma] = match;
+    keys.add(name.toLowerCase());
+    let value;
+    try {
+      value = decodeURIComponent((quoted ?? unquoted).replace(/\+/g, ' '));
+    } catch {
+      return { error: 'Malformed authorization metadata' };
+    }
+    if (
+      value.length > 1024 ||
+      [...value].some(
+        (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+      )
+    )
+      return { error: 'Malformed authorization metadata' };
+    if (name.toLowerCase() === scheme.parameter.toLowerCase()) {
+      if (name !== scheme.parameter || !/^[A-Za-z0-9._~-]+$/.test(value))
+        return { error: 'Malformed authorization token' };
+      token = value;
+    }
+    index += whole.length;
+    if (comma && index === text.length) return { error: 'Malformed authorization metadata' };
+  }
+  if (!keys.size) return { error: 'Malformed authorization metadata' };
+  return rawToken(token, scheme);
+}
+
+function strictCredential(request, profile) {
+  const policy = profile.credentialPolicy;
+  if ((policy.denyHeaders ?? []).some((name) => request.headers.has(name)))
+    return { error: 'Unsupported credential header' };
+  const queryKeys = [...new URL(request.url).searchParams.keys()].map((name) => name.toLowerCase());
+  if ((policy.denyQuery ?? []).some((name) => queryKeys.includes(name.toLowerCase())))
+    return { error: 'Unsupported credential query' };
+  if (
+    request.headers.has('Authorization') &&
+    !profile.credentials.some((s) => ['bearer', 'parameter'].includes(s.type))
+  )
+    return { error: 'Unsupported Authorization header' };
+  const found = [];
+  for (const scheme of profile.credentials) {
+    let credential;
+    switch (scheme.type) {
+      case 'bearer':
+        credential = extractBearer(request, scheme);
+        break;
+      case 'cookie':
+        credential = extractCookie(request, scheme);
+        break;
+      case 'header':
+        credential = rawToken(request.headers.get(scheme.name), scheme);
+        break;
+      case 'query':
+        credential = extractQuery(request, scheme);
+        break;
+      case 'parameter':
+        credential = extractParameterized(request, scheme);
+        break;
+    }
+    if (credential?.error) return credential;
+    if (credential) found.push(credential);
+  }
+  if (new Set(found.map((c) => c.value)).size > 1) return { error: 'Conflicting credentials' };
+  return found[0] ?? null;
+}
+
 /**
  * Schemes are ordered by precedence. A bearer access token may coexist with
  * a refresh cookie without forcing the gateway to inspect the refresh token.
  */
 export function extractCredential(request, profile) {
+  if (profile.credentialPolicy !== undefined) return strictCredential(request, profile);
   const authorization = request.headers.get('Authorization');
 
   // Never silently fall back to cookies when Authorization is malformed.

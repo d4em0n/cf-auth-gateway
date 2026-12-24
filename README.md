@@ -50,7 +50,7 @@ CI runs formatting/lint, strict profile validation, unit/security/real-HTTP test
 | `src/origin.js`                   | Origin secret, headers, redirects and streaming proxy     |
 | `scripts/prepare-worker.js`       | Build a selected profile into the Worker entry point      |
 
-`profiles/example.yaml` is illustrative. `profiles/test-server.yaml` and its HTTP fixture remain independent generic tests. `profiles/librechat-v0.8.9.yaml` targets the source-inspected and staging-tested LibreChat version. `profiles/open-webui-v0.14.3.yaml` targets native browser sessions in Open WebUI 0.14.3; see the [local integration evidence and limitations](docs/open-webui/README.md). Original schema-v1 JSON profiles remain supported as compatibility snapshots; existing deployed Workers change only after a deliberate rebuild/deployment.
+`profiles/example.yaml` is illustrative. `profiles/test-server.yaml` and its HTTP fixture remain independent generic tests. `profiles/librechat-v0.8.9.yaml` targets the source-inspected and staging-tested LibreChat version. `profiles/open-webui-v0.14.3.yaml` targets native browser sessions in Open WebUI 0.14.3; see the [local integration evidence and limitations](docs/open-webui/README.md). `profiles/immich-v4.0.1.yaml` and `profiles/jellyfin-v12.4.yaml` add version-pinned native session candidates. See [media compatibility and security scope](docs/media/README.md). Original schema-v1 JSON profiles remain supported as compatibility snapshots; existing deployed Workers change only after a deliberate rebuild/deployment.
 
 ## YAML request contracts
 

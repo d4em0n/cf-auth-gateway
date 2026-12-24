@@ -82,6 +82,8 @@ A size-only contract buffers bounded bytes but does not parse them. It can requi
 | `properties.<name>.type`      | Required type: `string`, `number`, `integer`, `boolean`, quoted `'null'`, or `object` for one child level. Child objects require their own `properties`, optional `required`, and `additionalProperties: false`. No arrays, coercion, patterns, ranges or defaults. Numbers must be finite; integers must be JavaScript safe integers. |
 | `properties.<name>.maxLength` | Optional integer 0–65536, only for strings. Counts JavaScript UTF-16 code units; an emoji typically counts as two. Raw body limits count UTF-8 bytes separately.                                                                                                                                                                       |
 
+For a case-insensitive backend, `json.caseInsensitiveProperties: true` explicitly folds root property names when comparing schema, required fields, duplicate decoded keys and reserved names. It does not change forwarded bytes or child-schema matching. The default remains case-sensitive.
+
 A field may opt into `nullable: true` to allow JSON null in addition to its declared type. Root objects cannot be nullable. A nested object is otherwise rejected, including in undeclared additional fields.
 
 Content-Type matching ignores media-type case. The only accepted parameter is one optional `charset=utf-8` (case-insensitive, optionally quoted); other parameters, duplicate charsets and comma-separated media types are rejected. A configured Content-Type must be present even for an empty body. A size-only empty-body contract does not require a Content-Type.

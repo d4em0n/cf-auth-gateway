@@ -1,0 +1,85 @@
+schemaVersion: 2
+id: immich-v401
+hostname: photos.example.com
+epoch: 1
+credentialPolicy:
+  denyHeaders: [x-immich-share-key, x-immich-share-slug, x-api-key]
+  denyQuery: [key, slug, apiKey]
+routes:
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /
+      - /auth/login
+      - /auth/logout
+      - /index.html
+      - /favicon.ico
+      - /manifest.json
+      - /robots.txt
+      - /apple-icon-180.png
+      - /dark_skeleton.png
+      - /light_skeleton.png
+      - /icon.svg
+      - /manifest-icon-192.maskable.png
+      - /manifest-icon-512.maskable.png
+      - /feature-panel.png
+      - /_app/version.json
+      - /custom.css
+    prefix: [/_app/immutable/]
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: public
+    methods: [GET]
+    exact:
+      - /.well-known/immich
+      - /api/server/ping
+      - /api/server/version
+      - /api/server/config
+      - /api/server/features
+      - /api/server/media-types
+      - /api/public/config
+    request:
+      maxBodyBytes: 0
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+  - access: auth_flow
+    methods: [POST]
+    exact: [/api/auth/login]
+    rateLimit: true
+    request:
+      contentTypes: [application/json]
+      maxBodyBytes: 8192
+      denyHeaders: [Next-Action, X-Middleware-Subrequest]
+      json:
+        type: object
+        required: [email, password]
+        additionalProperties: false
+        properties:
+          email: { type: string, maxLength: 320 }
+          password: { type: string, maxLength: 1024 }
+credentials:
+  - id: user-token-header
+    type: header
+    name: x-immich-user-token
+    validation: { method: GET, path: /api/users/me, jsonPath: id }
+  - id: session-token-header
+    type: header
+    name: x-immich-session-token
+    validation: { method: GET, path: /api/users/me, jsonPath: id }
+  - id: session-query
+    type: query
+    name: sessionKey
+    validation:
+      method: GET
+      path: /api/users/me
+      jsonPath: id
+      via: { type: bearer }
+  - id: bearer-session
+    type: bearer
+    validation: { method: GET, path: /api/users/me, jsonPath: id }
+  - id: browser-session
+    type: cookie
+    name: immich_access_token
+    validation: { method: GET, path: /api/users/me, jsonPath: id }
+retentionDays: 1
+validationTimeoutMs: 2500

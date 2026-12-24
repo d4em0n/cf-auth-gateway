@@ -62,7 +62,18 @@ export function validateRequestContract(contract, label) {
 // Explicitly declared child objects only; the root plus one child is sufficient
 // for browser session proofs, and keeps the pre-auth parser bounded.
 function validateObjectSchema(schema, label, depth) {
-  object(schema, ['type', 'required', 'additionalProperties', 'properties', 'nullable'], label);
+  object(
+    schema,
+    [
+      'type',
+      'required',
+      'additionalProperties',
+      'properties',
+      'nullable',
+      'caseInsensitiveProperties',
+    ],
+    label,
+  );
   if (schema.type !== 'object') throw new Error(`${label}.type must be object`);
   if (schema.nullable !== undefined && (depth === 1 || typeof schema.nullable !== 'boolean')) {
     throw new Error(`${label}.nullable is supported only on child properties`);
@@ -79,11 +90,23 @@ function validateObjectSchema(schema, label, depth) {
   object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.properties`);
   const names = Object.keys(schema.properties);
   if (
+    schema.caseInsensitiveProperties !== undefined &&
+    (depth !== 1 || typeof schema.caseInsensitiveProperties !== 'boolean')
+  )
+    throw new Error(`${label}.caseInsensitiveProperties is a root-only boolean`);
+  if (
+    schema.caseInsensitiveProperties &&
+    new Set(names.map((name) => name.toLowerCase())).size !== names.length
+  )
+    throw new Error(`${label} has ambiguous case-insensitive properties`);
+  if (
     names.length > 64 ||
     names.some(
       (name) =>
         !/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(name) ||
-        ['__proto__', 'constructor', 'prototype'].includes(name),
+        ['__proto__', 'constructor', 'prototype'].includes(
+          schema.caseInsensitiveProperties ? name.toLowerCase() : name,
+        ),
     )
   ) {
     throw new Error(`${label}.properties has invalid names or more than 64 fields`);
