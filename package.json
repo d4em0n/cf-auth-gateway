@@ -10,7 +10,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "test:runtime": "node --test test/runtime/*.test.js",
-    "test:librechat": "node test/librechat/run.js"
+    "test:librechat": "node test/librechat/run.js",
+    "audit": "node scripts/audit-profile.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

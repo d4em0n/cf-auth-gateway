@@ -9,10 +9,24 @@ function createValidationHeaders(credential, profile, environment) {
     'X-Forwarded-Proto': 'https',
   });
 
-  if (credential.scheme.type === 'bearer') {
-    headers.set('Authorization', `Bearer ${credential.value}`);
-  } else {
-    headers.set('Cookie', `${credential.scheme.name}=${credential.value}`);
+  const via = credential.scheme.validation.via ?? credential.scheme;
+  switch (via.type) {
+    case 'bearer':
+      headers.set('Authorization', `Bearer ${credential.value}`);
+      break;
+    case 'cookie':
+      headers.set('Cookie', `${via.name}=${credential.value}`);
+      break;
+    case 'header':
+      headers.set(via.name, credential.value);
+      break;
+    case 'parameter':
+      if (!/^[A-Za-z0-9._~-]+$/.test(credential.value))
+        throw new Error('Invalid parameterized validator token');
+      headers.set('Authorization', `${via.scheme} ${via.parameter}="${credential.value}"`);
+      break;
+    default:
+      throw new Error('Invalid validation transport');
   }
 
   headers.set('X-CF-Auth-Gateway-Secret', environment.ORIGIN_GATEWAY_SECRET);

@@ -5,6 +5,7 @@ import { checkRateLimit } from './rate-limit.js';
 import { wasRecognized } from './recognition.js';
 import { createFirstUseValidator } from './first-use.js';
 import { enforceRequestContract } from './request-contract.js';
+import { effectiveRequestContract } from './request-contract-profile.js';
 
 function deny(status, message) {
   return new Response(message, {
@@ -43,6 +44,11 @@ function isWebSocketRequest(request) {
 export function createGateway(profileDefinition, { fetchUpstream = fetch } = {}) {
   const profile = validateProfile(structuredClone(profileDefinition));
   const validateFirstUse = createFirstUseValidator(profile, fetchUpstream);
+  const contracts = new Map(
+    profile.schemaVersion === 2
+      ? profile.routes.map((route) => [route, effectiveRequestContract(route.request)])
+      : [],
+  );
 
   return async function handleRequest(request, environment) {
     try {
@@ -79,13 +85,18 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         return deny(400, 'WebSocket upgrades require GET');
       }
 
+      const strict = profile.credentialPolicy !== undefined;
+      const extracted = strict ? extractCredential(request, profile) : null;
+      if (extracted?.error) return deny(401, 'Invalid or conflicting credential');
+
       const route = matchRoute(profile, request);
       const isPublicRoute = route.access === 'public' || route.access === 'auth_flow';
 
       // Public HTML/assets must not accidentally grant public WebSocket access.
       if (isPublicRoute && !isWebSocket) {
-        if (route.request) {
-          const validation = await enforceRequestContract(request, route.request);
+        const contract = contracts.get(route);
+        if (contract) {
+          const validation = await enforceRequestContract(request, contract);
           if (validation.status) return deny(validation.status, validation.message);
           request = validation.request;
         }
@@ -101,7 +112,7 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         return proxyRequest(request, environment, origin, fetchUpstream);
       }
 
-      const credential = extractCredential(request, profile);
+      const credential = strict ? extracted : extractCredential(request, profile);
 
       if (!credential || credential.error) {
         return deny(401, 'Authentication required');

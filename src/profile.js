@@ -13,13 +13,30 @@ const PROFILE_FIELDS = [
   'epoch',
   'routes',
   'credentials',
+  'credentialPolicy',
   'retentionDays',
   'validationTimeoutMs',
 ];
 
-const ROUTE_FIELDS = ['access', 'methods', 'exact', 'prefix', 'rateLimit', 'request'];
-const CREDENTIAL_FIELDS = ['id', 'type', 'name', 'validation'];
-const VALIDATION_FIELDS = ['method', 'path', 'jsonPath'];
+const ROUTE_FIELDS = [
+  'access',
+  'methods',
+  'exact',
+  'prefix',
+  'rateLimit',
+  'request',
+  'caseInsensitiveExact',
+];
+const CREDENTIAL_FIELDS = [
+  'id',
+  'type',
+  'name',
+  'scheme',
+  'parameter',
+  'caseInsensitive',
+  'validation',
+];
+const VALIDATION_FIELDS = ['method', 'path', 'jsonPath', 'via'];
 
 const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
@@ -41,7 +58,7 @@ function assertIdentifier(value, label) {
   }
 }
 
-function assertLiteralPath(path, label, isPrefix = false) {
+function assertLiteralPath(path, label, isPrefix = false, allowTrailingSlash = false) {
   if (typeof path !== 'string' || !/^\/[a-zA-Z0-9/_.-]*$/.test(path)) {
     throw new Error(`${label} must be a literal ASCII URL path`);
   }
@@ -55,7 +72,7 @@ function assertLiteralPath(path, label, isPrefix = false) {
     throw new Error(`${label} prefix must name a specific directory`);
   }
 
-  if (!isPrefix && path.length > 1 && path.endsWith('/')) {
+  if (!isPrefix && !allowTrailingSlash && path.length > 1 && path.endsWith('/')) {
     throw new Error(`${label} exact path must not end in a slash`);
   }
 }
@@ -63,6 +80,15 @@ function assertLiteralPath(path, label, isPrefix = false) {
 function validateRoute(route, index, schemaVersion) {
   const label = `routes[${index}]`;
   assertObject(route, label, ROUTE_FIELDS);
+  if (
+    route.caseInsensitiveExact !== undefined &&
+    (schemaVersion !== 2 ||
+      typeof route.caseInsensitiveExact !== 'boolean' ||
+      !Array.isArray(route.exact))
+  )
+    throw new Error(
+      `${label}.caseInsensitiveExact requires an exact path array and schemaVersion 2 boolean`,
+    );
   if (route.request !== undefined) {
     if (schemaVersion !== 2) throw new Error(`${label}.request requires schemaVersion 2`);
     validateRequestContract(route.request, `${label}.request`);
@@ -111,31 +137,71 @@ function validateRoute(route, index, schemaVersion) {
   }
 }
 
-function validateCredential(credential, index) {
+function literalName(value, label) {
+  if (typeof value !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(value)) {
+    throw new Error(`${label} must be a literal name`);
+  }
+}
+
+function validateTransport(scheme, label, strict, via = false) {
+  const types = strict
+    ? ['bearer', 'cookie', 'header', 'query', 'parameter']
+    : ['bearer', 'cookie'];
+  if (!types.includes(scheme.type) || (via && scheme.type === 'query')) {
+    throw new Error(`${label} has an unsupported credential transport`);
+  }
+  if (['cookie', 'header', 'query'].includes(scheme.type)) {
+    if (scheme.type === 'cookie' && !strict) {
+      if (typeof scheme.name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(scheme.name))
+        throw new Error(`${label} has an invalid cookie name`);
+    } else literalName(scheme.name, `${label}.name`);
+    if (scheme.type === 'header' && !/^x-[a-z0-9-]+$/i.test(scheme.name))
+      throw new Error(`${label} requires a literal custom X- header`);
+    if (
+      scheme.type === 'header' &&
+      /^(x-forwarded-|x-cf-|x-real-ip$|x-original-|x-rewrite-|x-http-method|x-method-override$)/i.test(
+        scheme.name,
+      )
+    )
+      throw new Error(`${label} cannot use routing or trust headers`);
+  } else if (scheme.name !== undefined) throw new Error(`${label} must not specify name`);
+  if (scheme.type === 'parameter') {
+    literalName(scheme.scheme, `${label}.scheme`);
+    literalName(scheme.parameter, `${label}.parameter`);
+  } else if (scheme.scheme !== undefined || scheme.parameter !== undefined)
+    throw new Error(`${label} parameter fields require parameter transport`);
+  if (
+    scheme.caseInsensitive !== undefined &&
+    (scheme.type !== 'query' || typeof scheme.caseInsensitive !== 'boolean')
+  )
+    throw new Error(`${label}.caseInsensitive requires query transport and boolean`);
+}
+
+function validateCredential(credential, index, strict) {
   const label = `credentials[${index}]`;
   assertObject(credential, label, CREDENTIAL_FIELDS);
   assertIdentifier(credential.id, `${label}.id`);
-
-  if (credential.type !== 'bearer' && credential.type !== 'cookie') {
-    throw new Error(`${label} must use bearer or cookie authentication`);
-  }
-
-  if (credential.type === 'cookie') {
-    if (typeof credential.name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(credential.name)) {
-      throw new Error(`${label} has an invalid cookie name`);
-    }
-  } else if (credential.name !== undefined) {
-    throw new Error(`${label} bearer credentials cannot specify cookie names`);
-  }
-
+  validateTransport(credential, label, strict);
   const validation = credential.validation;
   assertObject(validation, `${label}.validation`, VALIDATION_FIELDS);
+  if (validation.via !== undefined) {
+    if (!strict) throw new Error(`${label}.validation.via requires strict credential policy`);
+    assertObject(validation.via, `${label}.validation.via`, [
+      'type',
+      'name',
+      'scheme',
+      'parameter',
+    ]);
+    validateTransport(validation.via, `${label}.validation.via`, true, true);
+  }
+  if (credential.type === 'query' && !validation.via)
+    throw new Error(`${label} query credentials require a non-query validator transport`);
 
   if (validation.method !== 'GET' && validation.method !== 'POST') {
     throw new Error(`${label}.validation supports only GET or POST`);
   }
 
-  assertLiteralPath(validation.path, `${label}.validation.path`);
+  assertLiteralPath(validation.path, `${label}.validation.path`, false, true);
 
   if (
     typeof validation.jsonPath !== 'string' ||
@@ -189,15 +255,38 @@ export function validateProfile(profile) {
 
   profile.routes.forEach((route, index) => validateRoute(route, index, profile.schemaVersion));
 
+  const strict = profile.credentialPolicy !== undefined;
+  if (strict) {
+    if (profile.schemaVersion !== 2) throw new Error('credentialPolicy requires schemaVersion 2');
+    assertObject(profile.credentialPolicy, 'credentialPolicy', ['denyHeaders', 'denyQuery']);
+    for (const field of ['denyHeaders', 'denyQuery']) {
+      const entries = profile.credentialPolicy[field];
+      if (entries === undefined) continue;
+      if (!Array.isArray(entries) || entries.length > 32)
+        throw new Error(`credentialPolicy.${field} must be a bounded list`);
+      entries.forEach((entry) => literalName(entry, `credentialPolicy.${field}`));
+      if (new Set(entries.map((entry) => entry.toLowerCase())).size !== entries.length)
+        throw new Error(`credentialPolicy.${field} has duplicate names`);
+    }
+  }
+  const maximum = strict ? 8 : 4;
   if (
     !Array.isArray(profile.credentials) ||
     profile.credentials.length === 0 ||
-    profile.credentials.length > 4
+    profile.credentials.length > maximum
   ) {
-    throw new Error('profile.credentials must contain between 1 and 4 schemes');
+    throw new Error(`profile.credentials must contain between 1 and ${maximum} schemes`);
   }
-
-  profile.credentials.forEach(validateCredential);
+  profile.credentials.forEach((credential, index) => validateCredential(credential, index, strict));
+  if (strict) {
+    const sourceKeys = profile.credentials.map((c) =>
+      ['bearer', 'parameter'].includes(c.type)
+        ? 'authorization'
+        : `${c.type}:${c.name.toLowerCase()}`,
+    );
+    if (new Set(sourceKeys).size !== sourceKeys.length)
+      throw new Error('strict credential sources must be unique');
+  }
 
   const identifiers = profile.credentials.map((credential) => credential.id);
   if (new Set(identifiers).size !== identifiers.length) {
@@ -223,7 +312,9 @@ export function matchRoute(profile, request) {
       continue;
     }
 
-    const matchesExact = route.exact?.includes(pathname) ?? false;
+    const matchesExact = route.caseInsensitiveExact
+      ? route.exact?.some((path) => path.toLowerCase() === pathname.toLowerCase())
+      : (route.exact?.includes(pathname) ?? false);
     const matchesPrefix = route.prefix?.some((prefix) => pathname.startsWith(prefix)) ?? false;
 
     if (matchesExact || matchesPrefix) {

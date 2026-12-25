@@ -32,3 +32,10 @@ jobs:
         run: npm run test:runtime
       - name: Wrangler dry-run build
         run: npm run build
+      - name: Generate declarative exposure report
+        run: node scripts/audit-profile.js > "$RUNNER_TEMP/policy-audit.json"
+      - name: Publish exposure report
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-audit
+          path: ${{ runner.temp }}/policy-audit.json

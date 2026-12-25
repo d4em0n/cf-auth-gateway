@@ -53,4 +53,4 @@ GATEWAY_QA_MFA_ACCOUNT=/private/qa/fresh-mfa-account.json \
 node test/librechat/mfa.js
 ```
 
-This deliberately enrolls MFA on that secondary account, verifies TOTP and backup-code login, rejects a used backup code and checks an extra field is stopped. It leaves that disposable account enrolled; rerunning requires another fresh account. It never changes global authentication configuration. Required-enrollment setup remains untested/uncontracted. The ordinary remote workflow needs only its normal disposable account and does not run this opt-in account mutation.
+This deliberately enrolls MFA on that secondary account, verifies TOTP and backup-code login, rejects a used backup code and checks an extra field is stopped. It leaves that disposable account enrolled; rerunning requires another fresh account. It never changes global authentication configuration. Required-enrollment setup remains untested against the real app; current schema-v2 routes have bounded source-declared contracts. The ordinary remote workflow needs only its normal disposable account and does not run this opt-in account mutation.

@@ -9,7 +9,7 @@ The default example build and supplied staging/production templates now select Y
 To migrate your own profile:
 
 1. Copy its existing data to YAML without changing application ID, hostname, epoch, credential order, validators, retention or route matches. Use `.yaml` or `.yml`.
-2. Set `schemaVersion: 2`, then add optional `request` blocks only after inspecting the application's actual client/server protocol. Split a multi-path route if those endpoints need different contracts; retain its paths, methods, access and rate-limit policy.
+2. Set `schemaVersion: 2`, then add explicit body/query opt-ins only after inspecting the application's actual client/server protocol. Split a multi-path route if those endpoints need different contracts; retain its paths, methods, access and rate-limit policy.
 3. Update the Wrangler build command or `GATEWAY_PROFILE` to the exact new filename. Explicit CLI filenames take precedence over the environment variable. `GATEWAY_HOSTNAME` still overrides only the deployment hostname.
 4. Run the checks below and deploy on an isolated staging hostname first.
 
@@ -34,16 +34,16 @@ Capture field **names**, media types and byte counts from real browser/native re
 
 ## Rollback and troubleshooting
 
-For a broken contract, redeploy the previous known-good Worker version, or remove only the offending `request` block and rebuild/deploy. Alternatively select the preserved schema-v1 JSON profile after checking its route allowlist is still appropriate. Do not widen routes, disable backend authentication, rotate HMAC secrets or change epochs merely to roll back a request contract. Contract changes do not invalidate recognition or add KV entries.
+For a broken contract, redeploy the previous known-good Worker version, or correct the offending field contract and rebuild/deploy. Removing a request block restores strict zero-body/no-query defaults, not passthrough. Alternatively select the preserved schema-v1 JSON profile after checking its route allowlist is still appropriate. Do not widen routes, disable backend authentication, rotate HMAC secrets or change epochs merely to roll back a request contract. Contract changes do not invalidate recognition or add KV entries.
 
 For 400, compare allowed/required field names, primitive types, string lengths and denied header presence. For 413, inspect actual byte counts, including whitespace. For 415, check the full media type/charset and encoding; native libraries sometimes add an empty object to an otherwise bodyless POST. For 408, inspect slow/disconnected clients before changing anything. A valid contracted request may still receive backend 400/401/403 or gateway 429/502/503 under the existing policies. Check origin logs by metadata to distinguish gateway rejection from backend rejection; do not log credential bodies.
 
 ## Limits and bypass scenarios
 
-- This is a small flat-JSON contract, not JSON Schema, a WAF, a semantic sanitizer or proof that the backend is safe. Valid strings can still exploit backend bugs. Header denial covers only explicitly named headers.
-- Routes without contracts are unchanged. Required-MFA setup routes remain uncontracted in this version because that configuration is not enabled/verified. An earlier overlapping public rule without a contract wins; audit ordered rules and avoid alternate public paths to the same handler.
+- This is a small bounded-JSON contract, not JSON Schema, a WAF, a semantic sanitizer or proof that the backend is safe. Valid strings can still exploit backend bugs. Header denial covers the default framework-header list and explicitly named additions; it is not a general header allowlist.
+- In schema 2 every public route is contracted, including omitted blocks. Required-MFA setup has source-declared bounded contracts but real enrollment is still unverified. Schema 1 is deliberately unchanged. Audit ordered rules and avoid alternate public paths to the same handler.
 - Protected callers can submit any body accepted by the original backend. A recognized but expired credential can still reach it by the agreed design. Authentication and authorization must remain enforced there.
-- Query parameters, cookies, redirects, protocol framing and backend interpretation of duplicated HTTP headers are outside body contracts. Existing method-override and path rules remain in effect. Upstream proxies must not rewrite a public route into a different protected handler or decode ambiguous paths differently.
+- Schema 2 bounds and allowlists query parameters; cookies, redirects, protocol framing and backend interpretation of duplicated HTTP headers remain outside request-shape validation. Existing method-override and path rules remain in effect. Upstream proxies must not rewrite a public route into a different protected handler or decode ambiguous paths differently.
 - Direct-origin access bypasses all Worker contracts; the independent origin secret and closed application port remain mandatory. Encoded/noncanonical paths retain the existing protected policy, not a new public exception.
 - Size/time limits bound a single inspected request, not global concurrency or volumetric attacks. Contract rejection occurs before the authentication limiter; use Cloudflare's existing edge protections for abusive pre-auth traffic.
 - This feature adds no upload parser, JSON nesting, scripting, user database, new backend validation or identity/session behavior. It does not broaden the previously verified auth modes or native platforms.

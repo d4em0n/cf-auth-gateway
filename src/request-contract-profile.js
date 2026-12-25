@@ -1,5 +1,7 @@
 const MAX_BODY_BYTES = 65_536;
 const TYPES = ['string', 'number', 'integer', 'boolean', 'null'];
+export const MAX_QUERY_BYTES = 4096;
+const DEFAULT_DENY_HEADERS = ['Next-Action', 'X-Middleware-Subrequest'];
 const MEDIA_TYPE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/;
 
 function object(value, fields, label) {
@@ -11,8 +13,60 @@ function object(value, fields, label) {
   }
 }
 
+// Shared effective policy for the Worker and the build-time exposure report.
+export function effectiveRequestContract(contract = {}) {
+  const closeObject = (schema) => ({
+    ...schema,
+    additionalProperties: schema.additionalProperties ?? false,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).map(([name, property]) => [
+        name,
+        property.type === 'object' ? closeObject(property) : property,
+      ]),
+    ),
+  });
+  return {
+    ...contract,
+    maxBodyBytes: contract.maxBodyBytes ?? 0,
+    query: contract.query ?? {},
+    denyHeaders: [
+      ...new Set(
+        [...DEFAULT_DENY_HEADERS, ...(contract.denyHeaders ?? [])].map((name) =>
+          name.toLowerCase(),
+        ),
+      ),
+    ].sort(),
+    ...(contract.json ? { json: closeObject(contract.json) } : {}),
+  };
+}
+
 export function validateRequestContract(contract, label) {
-  object(contract, ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders'], label);
+  object(
+    contract,
+    ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders', 'query', 'allowOpaqueBody'],
+    label,
+  );
+  if (contract.query !== undefined) {
+    object(contract.query, Object.keys(contract.query ?? {}), `${label}.query`);
+    const fields = Object.entries(contract.query);
+    if (fields.length > 32) throw new Error(`${label}.query has too many fields`);
+    for (const [name, field] of fields) {
+      if (
+        !/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(name) ||
+        ['__proto__', 'constructor', 'prototype', '_method'].includes(name.toLowerCase())
+      )
+        throw new Error(`${label}.query has an invalid field name`);
+      object(field, ['maxLength'], `${label}.query.${name}`);
+      if (
+        !Number.isInteger(field.maxLength) ||
+        field.maxLength < 0 ||
+        field.maxLength > MAX_QUERY_BYTES
+      )
+        throw new Error(
+          `${label}.query.${name}.maxLength must be between 0 and ${MAX_QUERY_BYTES}`,
+        );
+    }
+  }
   if (contract.denyHeaders !== undefined) {
     if (
       !Array.isArray(contract.denyHeaders) ||
@@ -47,35 +101,86 @@ export function validateRequestContract(contract, label) {
   ) {
     throw new Error(`${label} body validation requires maxBodyBytes`);
   }
+  if (contract.allowOpaqueBody !== undefined && typeof contract.allowOpaqueBody !== 'boolean')
+    throw new Error(`${label}.allowOpaqueBody must be boolean`);
+  if (
+    contract.allowOpaqueBody === true &&
+    (!(contract.maxBodyBytes > 0) || !contract.contentTypes || contract.json)
+  )
+    throw new Error(
+      `${label}.allowOpaqueBody requires a positive body limit, explicit contentTypes and no JSON schema`,
+    );
+  if (
+    contract.maxBodyBytes > 0 &&
+    (!contract.contentTypes || (!contract.json && contract.allowOpaqueBody !== true))
+  )
+    throw new Error(
+      `${label} positive body limit requires contentTypes and a JSON schema or explicit allowOpaqueBody`,
+    );
   if (contract.json === undefined) return;
   if (
-    !contract.contentTypes?.every(
+    !contract.contentTypes ||
+    !contract.contentTypes.every(
       (type) => type === 'application/json' || /^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(type),
     ) ||
     contract.maxBodyBytes === 0
   ) {
     throw new Error(`${label}.json requires JSON contentTypes and a positive maxBodyBytes`);
   }
-  const schema = contract.json;
-  object(schema, ['type', 'required', 'additionalProperties', 'properties'], `${label}.json`);
-  if (schema.type !== 'object') throw new Error(`${label}.json.type must be object`);
+  validateObjectSchema(contract.json, `${label}.json`, 1);
+}
+
+// Explicitly declared child objects only; the root plus one child is sufficient
+// for browser session proofs, and keeps the pre-auth parser bounded.
+function validateObjectSchema(schema, label, depth) {
+  object(
+    schema,
+    [
+      'type',
+      'required',
+      'additionalProperties',
+      'properties',
+      'nullable',
+      'caseInsensitiveProperties',
+    ],
+    label,
+  );
+  if (schema.type !== 'object') throw new Error(`${label}.type must be object`);
+  if (schema.nullable !== undefined && (depth === 1 || typeof schema.nullable !== 'boolean')) {
+    throw new Error(`${label}.nullable is supported only on child properties`);
+  }
   if (
     schema.additionalProperties !== undefined &&
     typeof schema.additionalProperties !== 'boolean'
   ) {
-    throw new Error(`${label}.json.additionalProperties must be boolean`);
+    throw new Error(`${label}.additionalProperties must be boolean`);
   }
-  object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.json.properties`);
+  if (depth === 2 && schema.additionalProperties === true) {
+    throw new Error(`${label} child objects must reject additional properties`);
+  }
+  object(schema.properties, Object.keys(schema.properties ?? {}), `${label}.properties`);
   const names = Object.keys(schema.properties);
+  if (
+    schema.caseInsensitiveProperties !== undefined &&
+    (depth !== 1 || typeof schema.caseInsensitiveProperties !== 'boolean')
+  )
+    throw new Error(`${label}.caseInsensitiveProperties is a root-only boolean`);
+  if (
+    schema.caseInsensitiveProperties &&
+    new Set(names.map((name) => name.toLowerCase())).size !== names.length
+  )
+    throw new Error(`${label} has ambiguous case-insensitive properties`);
   if (
     names.length > 64 ||
     names.some(
       (name) =>
         !/^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(name) ||
-        ['__proto__', 'constructor', 'prototype'].includes(name),
+        ['__proto__', 'constructor', 'prototype'].includes(
+          schema.caseInsensitiveProperties ? name.toLowerCase() : name,
+        ),
     )
   ) {
-    throw new Error(`${label}.json.properties has invalid names or more than 64 fields`);
+    throw new Error(`${label}.properties has invalid names or more than 64 fields`);
   }
   if (
     schema.required !== undefined &&
@@ -83,11 +188,20 @@ export function validateRequestContract(contract, label) {
       new Set(schema.required).size !== schema.required.length ||
       schema.required.some((name) => !names.includes(name)))
   ) {
-    throw new Error(`${label}.json.required must name unique declared properties`);
+    throw new Error(`${label}.required must name unique declared properties`);
   }
   for (const [name, property] of Object.entries(schema.properties)) {
-    object(property, ['type', 'maxLength'], `${label}.json.properties.${name}`);
-    if (!TYPES.includes(property.type)) throw new Error(`${label}: unsupported primitive type`);
+    const fieldLabel = `${label}.properties.${name}`;
+    if (property?.type === 'object') {
+      if (depth >= 2) throw new Error(`${fieldLabel}: nested object depth exceeds two`);
+      validateObjectSchema(property, fieldLabel, depth + 1);
+      continue;
+    }
+    object(property, ['type', 'maxLength', 'nullable'], fieldLabel);
+    if (!TYPES.includes(property.type))
+      throw new Error(`${fieldLabel}: unsupported primitive type`);
+    if (property.nullable !== undefined && typeof property.nullable !== 'boolean')
+      throw new Error(`${fieldLabel}: nullable must be boolean`);
     if (
       property.maxLength !== undefined &&
       (property.type !== 'string' ||
@@ -96,7 +210,7 @@ export function validateRequestContract(contract, label) {
         property.maxLength > MAX_BODY_BYTES)
     ) {
       throw new Error(
-        `${label}: maxLength requires a string and an integer between 0 and ${MAX_BODY_BYTES}`,
+        `${fieldLabel}: maxLength requires a string and an integer between 0 and ${MAX_BODY_BYTES}`,
       );
     }
   }

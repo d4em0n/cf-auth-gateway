@@ -17,6 +17,9 @@ routes:
       - HEAD
     prefix:
       - /assets/
+    request:
+      query:
+        v: { maxLength: 64 }
   - access: public
     methods:
       - GET
@@ -32,15 +35,11 @@ routes:
       contentTypes:
         - application/json
       maxBodyBytes: 8192
-      denyHeaders:
-        - Next-Action
-        - X-Middleware-Subrequest
       json:
         type: object
         required:
           - username
           - password
-        additionalProperties: false
         properties:
           username:
             type: string
@@ -54,15 +53,11 @@ routes:
     exact:
       - /auth/refresh
     rateLimit: true
-    request:
-      maxBodyBytes: 0
   - access: auth_flow
     methods:
       - POST
     exact:
       - /auth/logout
-    request:
-      maxBodyBytes: 0
 credentials:
   - id: access-token
     type: bearer
