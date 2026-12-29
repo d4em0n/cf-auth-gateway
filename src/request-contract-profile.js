@@ -43,7 +43,7 @@ export function effectiveRequestContract(contract = {}) {
 export function validateRequestContract(contract, label) {
   object(
     contract,
-    ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders', 'query', 'allowOpaqueBody'],
+    ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders', 'query', 'allowOpaqueBody', 'form'],
     label,
   );
   if (contract.query !== undefined) {
@@ -101,6 +101,47 @@ export function validateRequestContract(contract, label) {
   ) {
     throw new Error(`${label} body validation requires maxBodyBytes`);
   }
+  if (contract.form !== undefined) {
+    object(contract.form, ['fields', 'required'], `${label}.form`);
+    const fields = contract.form.fields;
+    object(fields, Object.keys(fields ?? {}), `${label}.form.fields`);
+    const names = Object.keys(fields);
+    if (
+      names.length > 32 ||
+      names.some(
+        (name) =>
+          !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name) ||
+          ['constructor', 'prototype'].includes(name.toLowerCase()),
+      )
+    )
+      throw new Error(`${label}.form contains invalid field names`);
+    for (const [name, field] of Object.entries(fields)) {
+      object(field, ['maxLength'], `${label}.form.fields.${name}`);
+      if (
+        !Number.isInteger(field.maxLength) ||
+        field.maxLength < 0 ||
+        field.maxLength > MAX_BODY_BYTES
+      )
+        throw new Error(`${label}.form invalid maxLength`);
+    }
+    const required = contract.form.required ?? [];
+    if (
+      !Array.isArray(required) ||
+      new Set(required).size !== required.length ||
+      required.some((name) => !names.includes(name))
+    )
+      throw new Error(`${label}.form.required must name unique declared fields`);
+    if (
+      contract.json ||
+      contract.allowOpaqueBody ||
+      !(contract.maxBodyBytes > 0) ||
+      contract.contentTypes?.length !== 1 ||
+      contract.contentTypes[0] !== 'application/x-www-form-urlencoded'
+    )
+      throw new Error(`${label}.form requires only form content type and positive maxBodyBytes`);
+    if (names.some((name) => Object.hasOwn(contract.query ?? {}, name)))
+      throw new Error(`${label}.form and query fields must be disjoint`);
+  }
   if (contract.allowOpaqueBody !== undefined && typeof contract.allowOpaqueBody !== 'boolean')
     throw new Error(`${label}.allowOpaqueBody must be boolean`);
   if (
@@ -112,7 +153,8 @@ export function validateRequestContract(contract, label) {
     );
   if (
     contract.maxBodyBytes > 0 &&
-    (!contract.contentTypes || (!contract.json && contract.allowOpaqueBody !== true))
+    (!contract.contentTypes ||
+      (!contract.json && !contract.form && contract.allowOpaqueBody !== true))
   )
     throw new Error(
       `${label} positive body limit requires contentTypes and a JSON schema or explicit allowOpaqueBody`,

@@ -26,6 +26,7 @@ const ROUTE_FIELDS = [
   'rateLimit',
   'request',
   'caseInsensitiveExact',
+  'tokenSuffixLength',
 ];
 const CREDENTIAL_FIELDS = [
   'id',
@@ -34,9 +35,10 @@ const CREDENTIAL_FIELDS = [
   'scheme',
   'parameter',
   'caseInsensitive',
+  'companionName',
   'validation',
 ];
-const VALIDATION_FIELDS = ['method', 'path', 'jsonPath', 'via'];
+const VALIDATION_FIELDS = ['method', 'path', 'jsonPath', 'via', 'ocs'];
 
 const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
@@ -89,6 +91,16 @@ function validateRoute(route, index, schemaVersion) {
     throw new Error(
       `${label}.caseInsensitiveExact requires an exact path array and schemaVersion 2 boolean`,
     );
+  if (
+    route.tokenSuffixLength !== undefined &&
+    (schemaVersion !== 2 ||
+      !Array.isArray(route.prefix) ||
+      route.exact !== undefined ||
+      !Number.isInteger(route.tokenSuffixLength) ||
+      route.tokenSuffixLength < 1 ||
+      route.tokenSuffixLength > 256)
+  )
+    throw new Error(`${label}.tokenSuffixLength requires a prefix-only bounded token route`);
   if (route.request !== undefined) {
     if (schemaVersion !== 2) throw new Error(`${label}.request requires schemaVersion 2`);
     validateRequestContract(route.request, `${label}.request`);
@@ -145,12 +157,12 @@ function literalName(value, label) {
 
 function validateTransport(scheme, label, strict, via = false) {
   const types = strict
-    ? ['bearer', 'cookie', 'header', 'query', 'parameter']
+    ? ['bearer', 'cookie', 'header', 'query', 'parameter', 'basic', 'cookie-pair']
     : ['bearer', 'cookie'];
   if (!types.includes(scheme.type) || (via && scheme.type === 'query')) {
     throw new Error(`${label} has an unsupported credential transport`);
   }
-  if (['cookie', 'header', 'query'].includes(scheme.type)) {
+  if (['cookie', 'header', 'query', 'cookie-pair'].includes(scheme.type)) {
     if (scheme.type === 'cookie' && !strict) {
       if (typeof scheme.name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(scheme.name))
         throw new Error(`${label} has an invalid cookie name`);
@@ -165,6 +177,12 @@ function validateTransport(scheme, label, strict, via = false) {
     )
       throw new Error(`${label} cannot use routing or trust headers`);
   } else if (scheme.name !== undefined) throw new Error(`${label} must not specify name`);
+  if (scheme.type === 'cookie-pair') {
+    literalName(scheme.companionName, `${label}.companionName`);
+    if (scheme.companionName.toLowerCase() === scheme.name.toLowerCase())
+      throw new Error(`${label} pair requires two distinct cookies`);
+  } else if (scheme.companionName !== undefined)
+    throw new Error(`${label}.companionName requires cookie-pair`);
   if (scheme.type === 'parameter') {
     literalName(scheme.scheme, `${label}.scheme`);
     literalName(scheme.parameter, `${label}.parameter`);
@@ -191,8 +209,14 @@ function validateCredential(credential, index, strict) {
       'name',
       'scheme',
       'parameter',
+      'companionName',
     ]);
     validateTransport(validation.via, `${label}.validation.via`, true, true);
+    if (
+      ['basic', 'cookie-pair'].includes(credential.type) ||
+      ['basic', 'cookie-pair'].includes(validation.via.type)
+    )
+      throw new Error(`${label} structured credentials cannot use alternate validator transports`);
   }
   if (credential.type === 'query' && !validation.via)
     throw new Error(`${label} query credentials require a non-query validator transport`);
@@ -201,6 +225,15 @@ function validateCredential(credential, index, strict) {
     throw new Error(`${label}.validation supports only GET or POST`);
   }
 
+  if (
+    validation.ocs !== undefined &&
+    (!strict ||
+      validation.ocs !== true ||
+      validation.method !== 'GET' ||
+      validation.path !== '/ocs/v2.php/cloud/user' ||
+      validation.jsonPath !== 'ocs.data.id')
+  )
+    throw new Error(`${label}.validation.ocs requires the fixed Nextcloud identity endpoint`);
   assertLiteralPath(validation.path, `${label}.validation.path`, false, true);
 
   if (
@@ -280,10 +313,13 @@ export function validateProfile(profile) {
   profile.credentials.forEach((credential, index) => validateCredential(credential, index, strict));
   if (strict) {
     const sourceKeys = profile.credentials.map((c) =>
-      ['bearer', 'parameter'].includes(c.type)
+      ['bearer', 'parameter', 'basic'].includes(c.type)
         ? 'authorization'
         : `${c.type}:${c.name.toLowerCase()}`,
     );
+    for (const c of profile.credentials.filter((c) => c.type === 'cookie-pair')) {
+      sourceKeys.push(`cookie:${c.name.toLowerCase()}`, `cookie:${c.companionName.toLowerCase()}`);
+    }
     if (new Set(sourceKeys).size !== sourceKeys.length)
       throw new Error('strict credential sources must be unique');
   }
@@ -315,7 +351,13 @@ export function matchRoute(profile, request) {
     const matchesExact = route.caseInsensitiveExact
       ? route.exact?.some((path) => path.toLowerCase() === pathname.toLowerCase())
       : (route.exact?.includes(pathname) ?? false);
-    const matchesPrefix = route.prefix?.some((prefix) => pathname.startsWith(prefix)) ?? false;
+    const matchesPrefix =
+      route.prefix?.some((prefix) => {
+        if (!pathname.startsWith(prefix)) return false;
+        if (route.tokenSuffixLength === undefined) return true;
+        const suffix = pathname.slice(prefix.length);
+        return suffix.length === route.tokenSuffixLength && /^[A-Za-z0-9]+$/.test(suffix);
+      }) ?? false;
 
     if (matchesExact || matchesPrefix) {
       return route;

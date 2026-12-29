@@ -13,7 +13,7 @@ A lightweight, declarative Cloudflare Worker that limits unauthenticated exposur
 
 **Recognized does not mean currently authenticated.** An expired/revoked recognized credential can still reach the backend, which must reject it independently. Fingerprints have fixed retention (default 30 days, maximum 90); reads never extend it. KV is eventually consistent, not a revocation store.
 
-Profiles contain data only. Routes match exact methods and literal paths or known directory prefixes; no file-extension bypass exists. Ordered bearer/cookie schemes have explicit validators. LibreChat's refresh cookie and Agent API keys are not session-JWT credentials.
+Profiles contain data only. Routes match exact methods and literal paths or known directory prefixes (optionally restricted to a single fixed-length alphanumeric token); no file-extension bypass exists. Explicit credential schemes have fixed validators. LibreChat's refresh cookie and Agent API keys are not session-JWT credentials.
 
 Protected HTTP bodies, uploads/downloads, SSE and WebSocket connections stream through the gateway. Explicit schema-v1 compatibility profiles retain their previous permissive public behavior. WebSocket upgrades always require protected-route authentication, including on otherwise public paths. Requests never choose the origin, and origin authentication must be enforced independently of Cloudflare source IPs.
 
@@ -54,7 +54,7 @@ CI runs formatting/lint, strict profile validation, unit/security/real-HTTP test
 
 ## YAML request contracts
 
-Schema-v2 public/authentication-flow routes are strict even when `request` is omitted. Default: zero body bytes, no query parameters, closed JSON objects, and two denied framework headers (`Next-Action`, `X-Middleware-Subrequest`). A positive body limit requires an explicit media type and JSON object schema, or an explicit bounded opaque-body opt-in. Unknown JSON fields are rejected, not removed. Protected streaming and WebSocket authentication retain their existing behavior. YAML is parsed at build time and adds no Worker runtime dependency.
+Schema-v2 public/authentication-flow routes are strict even when `request` is omitted. Default: zero body bytes, no query parameters, closed JSON objects, and two denied framework headers (`Next-Action`, `X-Middleware-Subrequest`). A positive body limit requires an explicit media type with a JSON object schema or URL-encoded form allowlist, or an explicit bounded opaque-body opt-in. Unknown JSON fields are rejected, not removed. Protected streaming and WebSocket authentication retain their existing behavior. YAML is parsed at build time and adds no Worker runtime dependency.
 
 ```yaml
 # Bodyless and queryless by default; no request block required
@@ -99,3 +99,7 @@ npm run audit -- --compare old.yaml new.yaml
 ```
 
 The report enumerates each non-authenticated route declaration, its method, effective contract and rate-limit flag, plus fixed credential validators and known gaps. Public prefixes count as method/prefix declarations, **not** as a measured number of upstream endpoints. A legacy route with no request contract, an explicitly open JSON object, an opaque body or a missing gateway auth rate limiter is a review finding, not necessarily a vulnerability. The comparison shows added/removed declarations and changed contracts or validator/credential-policy/retention settings; it does not infer upstream behavior or automatically approve exceptions. Keep actual app integration tests and human review as the compatibility gate. No audit code or extra dependencies are shipped in the Worker.
+
+### Nextcloud
+
+The [Nextcloud 35.0.4 profile](docs/nextcloud/README.md) adds strict native form contracts, Basic app-password and paired browser-session credentials, fixed OCS validation, version-pinned static assets, and Login Flow v2. Configure the literal instance cookie name before use; public shares and external anonymous integrations are not included.

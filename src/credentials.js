@@ -21,6 +21,36 @@ function extractBearer(request, scheme) {
   return { scheme, value: match[1] };
 }
 
+function extractBasic(request, scheme) {
+  const header = request.headers.get('Authorization');
+  if (header === null) return null;
+  const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(header);
+  if (!match || match[1].length > MAX_CREDENTIAL_LENGTH)
+    return { error: 'Malformed Basic credential' };
+  try {
+    const value = atob(match[1]);
+    if (
+      btoa(value) !== match[1] ||
+      value.indexOf(':') <= 0 ||
+      value.indexOf(':') === value.length - 1 ||
+      [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+    )
+      return { error: 'Malformed Basic credential' };
+    return { scheme, value: match[1] };
+  } catch {
+    return { error: 'Malformed Basic credential' };
+  }
+}
+
+function extractCookiePair(request, scheme) {
+  const primary = extractCookie(request, scheme);
+  const companion = extractCookie(request, { ...scheme, name: scheme.companionName });
+  if (primary?.error || companion?.error) return { error: 'Malformed cookie pair' };
+  if (!primary || !companion) return null;
+  // Canonical ordered pair; both values participate in the HMAC.
+  return { scheme, value: JSON.stringify([primary.value, companion.value]) };
+}
+
 function extractCookie(request, scheme) {
   const cookieHeader = request.headers.get('Cookie');
 
@@ -129,13 +159,19 @@ function strictCredential(request, profile) {
     return { error: 'Unsupported credential query' };
   if (
     request.headers.has('Authorization') &&
-    !profile.credentials.some((s) => ['bearer', 'parameter'].includes(s.type))
+    !profile.credentials.some((s) => ['bearer', 'parameter', 'basic'].includes(s.type))
   )
     return { error: 'Unsupported Authorization header' };
   const found = [];
   for (const scheme of profile.credentials) {
     let credential;
     switch (scheme.type) {
+      case 'basic':
+        credential = extractBasic(request, scheme);
+        break;
+      case 'cookie-pair':
+        credential = extractCookiePair(request, scheme);
+        break;
       case 'bearer':
         credential = extractBearer(request, scheme);
         break;

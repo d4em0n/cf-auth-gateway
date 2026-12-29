@@ -115,7 +115,10 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
       const credential = strict ? extracted : extractCredential(request, profile);
 
       if (!credential || credential.error) {
-        return deny(401, 'Authentication required');
+        const response = deny(401, 'Authentication required');
+        if (profile.credentials.some((scheme) => scheme.type === 'basic'))
+          response.headers.set('WWW-Authenticate', 'Basic realm="Application"');
+        return response;
       }
 
       const fingerprint = await fingerprintCredential(credential, profile, environment.HMAC_SECRET);

@@ -108,3 +108,20 @@ Body reads have a fixed five-second deadline, independent of the backend credent
 | 415    | Unsupported/missing Content-Type or unsupported Content-Encoding |
 
 Rejections have `Cache-Control: no-store` and contain no submitted values. They do not reach the backend or invoke the route's login limiter. Valid requests retain the existing rate-limiting and proxy behavior.
+
+### URL-encoded forms (schema v2)
+
+For password forms and polling APIs that do not use JSON, explicitly declare the media type, positive byte limit and closed field allowlist:
+
+```yaml
+request:
+  contentTypes: [application/x-www-form-urlencoded]
+  maxBodyBytes: 4096
+  form:
+    required: [user, password]
+    fields:
+      user: { maxLength: 255 }
+      password: { maxLength: 1024 }
+```
+
+Only literal, unique keys are accepted. Unknown fields, encoded field names, array bracket names, malformed percent encoding, raw alternate separators and decoded control characters are rejected. The original validated bytes are forwarded unchanged. Query and form field names cannot overlap; form, JSON and opaque body schemas are mutually exclusive. A form field must be explicitly declared, including optional fields.

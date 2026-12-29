@@ -13,6 +13,9 @@ function matchers(route) {
       kind: 'prefix',
       path,
       caseInsensitive: false,
+      ...(route.tokenSuffixLength !== undefined
+        ? { tokenSuffixLength: route.tokenSuffixLength }
+        : {}),
     })),
   ];
 }
