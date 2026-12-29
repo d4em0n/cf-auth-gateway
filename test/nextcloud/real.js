@@ -285,13 +285,13 @@ try {
       'confirm password',
     ),
   );
+  // v35.0.4 strict password confirmation reads PHP_AUTH_PW from Basic
+  // Authorization on the actual request, even after /login/confirm.
+  const qrForm = form({ name: '', qrcodeLogin: 'true', requesttoken: csrf(securityHtml) });
+  qrForm.headers.Authorization = 'Basic ' + Buffer.from(user + ':' + password).toString('base64');
   const qrCreated = await (
     await check(
-      await req(
-        '/index.php/settings/personal/authtokens',
-        form({ name: '', qrcodeLogin: 'true', requesttoken: csrf(securityHtml) }),
-        true,
-      ),
+      await req('/index.php/settings/personal/authtokens', qrForm, true),
       200,
       'issue one-time QR token',
     )
