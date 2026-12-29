@@ -50,6 +50,8 @@ const req = async (path, init = {}, browser = false) => {
   headers.set('CF-Connecting-IP', '192.0.2.1');
   headers.set('User-Agent', 'Nextcloud gateway test fixture');
   if (browser) {
+    // Nextcloud returns JSON 401 to non-HTML callers instead of a browser redirect.
+    if (!headers.has('OCS-APIRequest')) headers.set('Accept', 'text/html,application/xhtml+xml');
     headers.set('Origin', publicOrigin);
     if (jar.size) headers.set('Cookie', [...jar].map(([k, v]) => k + '=' + v).join('; '));
   }
