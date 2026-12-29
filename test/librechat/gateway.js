@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { Miniflare } from 'miniflare';
 import { bundle } from '../runtime/harness.js';
 
-const profile = await loadProfile(new URL('../../profiles/librechat-v0.8.9.yaml', import.meta.url));
+const profile = await loadProfile(
+  new URL('../fixtures/legacy-profiles/librechat-v0.8.9.yaml', import.meta.url),
+);
 
 export async function startGateway(directory, secret) {
   const script = await bundle(`

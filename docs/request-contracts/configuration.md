@@ -1,5 +1,9 @@
 # Configuration
 
+## Modern profiles
+
+See [three admission modes](../private/README.md). The sections below describe the historical app-aware compatibility policy and original regression evidence. Modern browser/header-authorized requests pass through without app-specific parsers; only explicitly enabled native routes can be reached before application authentication. Deploy with the new browser secret and ticket Durable Object binding.
+
 Contracts reduce the input formats exposed to unauthenticated callers. They run **only** after an explicit `public` or `auth_flow` route matches, before that route's existing rate limiter and origin forwarding. Backend authentication, MFA checks, sessions and authorization still apply. A credential supplied on a public route does not skip its contract.
 
 Protected requests never enter the contract validator, including uploads, binary bodies and chat streams. WebSocket upgrades retain the existing protected authentication gate, even on a public path. Every schema-v2 public route receives a contract, even when no request block is declared. Bodyless asset requests with no stream take the zero-allocation body fast path.
@@ -108,3 +112,22 @@ Body reads have a fixed five-second deadline, independent of the backend credent
 | 415    | Unsupported/missing Content-Type or unsupported Content-Encoding |
 
 Rejections have `Cache-Control: no-store` and contain no submitted values. They do not reach the backend or invoke the route's login limiter. Valid requests retain the existing rate-limiting and proxy behavior.
+
+### URL-encoded forms (schema v2)
+
+For password forms and polling APIs that do not use JSON, explicitly declare the media type, positive byte limit and closed field allowlist:
+
+```yaml
+request:
+  contentTypes: [application/x-www-form-urlencoded]
+  maxBodyBytes: 4096
+  form:
+    required: [user, password]
+    fields:
+      user: { maxLength: 255 }
+      password: { maxLength: 1024 }
+```
+
+Only literal, unique keys are accepted. Unknown fields, encoded field names, array bracket names, malformed percent encoding, raw alternate separators and decoded control characters are rejected. The original validated bytes are forwarded unchanged. Query and form field names cannot overlap; form, JSON and opaque body schemas are mutually exclusive. A form field must be explicitly declared, including optional fields.
+
+For native authentication flows, `requiredHeaders` can specify up to 16 unique header names and literal bounded values. Exact matches are required; oversized, duplicate/coalesced, absent or conflicting values are rejected. The Nextcloud one-time QR route requires `OCS-APIRequest: 'true'`.

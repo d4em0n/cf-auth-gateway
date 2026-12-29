@@ -1,32 +1,17 @@
 schemaVersion: 2
 id: immich-v401
 hostname: photos.example.com
-epoch: 1
+epoch: 2
+edgeAuth:
+  browser: true
+  header: true
+  native: false
 credentialPolicy:
   denyHeaders: [x-immich-share-key, x-immich-share-slug, x-api-key]
   denyQuery: [key, slug, apiKey]
 routes:
   - access: public
-    methods: [GET, HEAD]
-    exact:
-      - /
-      - /auth/login
-      - /auth/logout
-      - /index.html
-      - /favicon.ico
-      - /manifest.json
-      - /robots.txt
-      - /apple-icon-180.png
-      - /dark_skeleton.png
-      - /light_skeleton.png
-      - /icon.svg
-      - /manifest-icon-192.maskable.png
-      - /manifest-icon-512.maskable.png
-      - /feature-panel.png
-      - /_app/version.json
-      - /custom.css
-    prefix: [/_app/immutable/]
-  - access: public
+    native: true
     methods: [GET]
     exact:
       - /.well-known/immich
@@ -37,6 +22,7 @@ routes:
       - /api/server/media-types
       - /api/public/config
   - access: auth_flow
+    native: true
     methods: [POST]
     exact: [/api/auth/login]
     rateLimit: true
@@ -68,10 +54,6 @@ credentials:
       via: { type: bearer }
   - id: bearer-session
     type: bearer
-    validation: { method: GET, path: /api/users/me, jsonPath: id }
-  - id: browser-session
-    type: cookie
-    name: immich_access_token
     validation: { method: GET, path: /api/users/me, jsonPath: id }
 retentionDays: 1
 validationTimeoutMs: 2500

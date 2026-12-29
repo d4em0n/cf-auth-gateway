@@ -1,5 +1,9 @@
 # Immich 4.0.1 and Jellyfin 12.4 candidate profiles
 
+## Modern mode
+
+See [three admission modes](../private/README.md). The sections below describe the historical app-aware compatibility policy and original regression evidence. Modern browser/header-authorized requests pass through without app-specific parsers; only explicitly enabled native routes can be reached before application authentication. Deploy with the new browser secret and ticket Durable Object binding.
+
 These policies extend the gateway to native media applications while retaining the actual application's authentication and authorization. Jellyfin passed local real-application workerd testing; Immich is a source-reviewed candidate with a pinned container integration workflow. They are independently version-pinned, do not add another login, and are **not** deployed production configurations. No blanket bypass for API or media paths is present.
 
 Source versions inspected:

@@ -9,7 +9,9 @@ import { validateCredential } from '../src/validation.js';
 import { resolveOrigin } from '../src/origin.js';
 
 const profile = await loadProfile(new URL('../profiles/test-server.yaml', import.meta.url));
-const librechat = await loadProfile(new URL('../profiles/librechat-v0.8.9.yaml', import.meta.url));
+const librechat = await loadProfile(
+  new URL('./fixtures/legacy-profiles/librechat-v0.8.9.yaml', import.meta.url),
+);
 
 const environment = {
   ORIGIN_URL: 'https://origin.fixture.test',

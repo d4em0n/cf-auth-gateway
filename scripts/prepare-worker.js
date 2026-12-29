@@ -13,6 +13,7 @@ await mkdir('.generated', { recursive: true });
 await writeFile(
   '.generated/worker.js',
   [
+    "export { GateTickets } from '../src/edge-auth.js';",
     "import { createGateway } from '../src/gateway.js';",
     `const handle = createGateway(${JSON.stringify(profile, null, 2)});`,
     'export default { fetch: handle };',

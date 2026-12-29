@@ -7,3 +7,6 @@
 - [Test suites](../test/README.md)
 
 - [Public YAML request contracts](request-contracts/README.md)
+
+- [Three admission modes](private/README.md)
+- [Nextcloud compatibility](nextcloud/README.md)

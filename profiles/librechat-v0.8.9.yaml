@@ -1,32 +1,20 @@
 schemaVersion: 2
 id: librechat-v089
 hostname: chat.example.com
-epoch: 1
+epoch: 2
+edgeAuth:
+  browser: true
+  header: true
+  native: false
 routes:
   - access: public
-    methods:
-      - GET
-      - HEAD
-    exact:
-      - /
-      - /login
-      - /index.html
-      - /manifest.webmanifest
-      - /robots.txt
-      - /registerSW.js
-      - /sw.js
-      - /sw-heal.js
-      - /workbox-3e0f4020.js
-      - /theme-boot.json
-    prefix:
-      - /assets/
-      - /c/
-  - access: public
+    native: true
     methods:
       - GET
     exact:
       - /api/config
   - access: auth_flow
+    native: true
     methods:
       - POST
     exact:
@@ -49,12 +37,14 @@ routes:
             type: string
             maxLength: 128
   - access: auth_flow
+    native: true
     methods:
       - POST
     exact:
       - /api/auth/refresh
       - /api/auth/logout
   - access: auth_flow
+    native: true
     methods:
       - POST
     exact:
@@ -70,6 +60,7 @@ routes:
         properties:
           tempToken: { type: string, maxLength: 8192 }
   - access: auth_flow
+    native: true
     methods: [POST]
     exact: [/api/auth/2fa/setup/confirm]
     rateLimit: true
@@ -83,6 +74,7 @@ routes:
           tempToken: { type: string, maxLength: 8192 }
           token: { type: string, maxLength: 32 }
   - access: auth_flow
+    native: true
     methods: [POST]
     exact: [/api/auth/2fa/setup/acknowledge]
     rateLimit: true
@@ -95,6 +87,7 @@ routes:
         properties:
           acknowledgementToken: { type: string, maxLength: 8192 }
   - access: auth_flow
+    native: true
     methods: [POST]
     exact: [/api/auth/2fa/setup/finalize]
     rateLimit: true
@@ -107,6 +100,7 @@ routes:
         properties:
           finalizationToken: { type: string, maxLength: 8192 }
   - access: auth_flow
+    native: true
     methods:
       - POST
     exact:

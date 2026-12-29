@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadProfile } from '../../scripts/load-profile.js';
+import { createGateway } from '../../src/gateway.js';
 import { runtimeGateway, secret } from '../runtime/harness.js';
 import { randomUUID } from 'node:crypto';
 
@@ -14,8 +15,14 @@ const url = new URL(
 assert.equal(url.hostname, '127.0.0.1');
 assert.equal(url.protocol, 'http:');
 assert.equal(url.pathname, '/');
-const profile = await loadProfile(
+const unifiedProfile = await loadProfile(
   new URL(`../../profiles/${isImmich ? 'immich-v4.0.1' : 'jellyfin-v12.4'}.yaml`, import.meta.url),
+);
+const profile = await loadProfile(
+  new URL(
+    `../fixtures/legacy-profiles/${isImmich ? 'immich-v4.0.1' : 'jellyfin-v12.4'}.yaml`,
+    import.meta.url,
+  ),
 );
 const user = isImmich ? 'fixture@example.test' : 'Fixture';
 const password = 'Fixture-test-only-12345!';
@@ -137,6 +144,46 @@ async function blocked(path, init = {}, status = 401) {
   blockedCount++;
 }
 try {
+  const key = 'real-media-fixture-gateway-key-1234567890';
+  const outer = createGateway(unifiedProfile, {
+    fetchUpstream: async (input, init) => {
+      const r = new Request(input, init);
+      assert.ok(!r.headers.has('X-CF-Gateway-Key'));
+      assert.equal(r.headers.get('X-CF-Auth-Gateway-Secret'), secret);
+      const target = new URL(r.url);
+      calls.push({ method: r.method, path: target.pathname });
+      return fetch(new URL(target.pathname + target.search, url), {
+        method: r.method,
+        headers: r.headers,
+        body: r.body,
+        duplex: 'half',
+        redirect: 'manual',
+      });
+    },
+  });
+  const outerEnv = {
+    ORIGIN_URL: 'https://origin.fixture.test',
+    ORIGIN_GATEWAY_SECRET: secret,
+    HMAC_SECRET: 'real-media-hmac-secret-0123456789',
+    EDGE_GATEWAY_KEY: key,
+  };
+  const outerRequest = (path, headers = {}) =>
+    outer(new Request('https://' + profile.hostname + path, { headers }), outerEnv);
+  const beforeOuter = calls.length;
+  assert.equal((await outerRequest('/')).status, 401);
+  assert.equal(calls.length, beforeOuter);
+  const discovery = isImmich ? '/api/server/version' : '/System/Info/Public';
+  const discovered = await outerRequest(discovery);
+  assert.equal(discovered.status, isImmich ? 401 : 200);
+  await discovered.arrayBuffer();
+  const admitted = await outerRequest(discovery, { 'X-CF-Gateway-Key': key });
+  assert.equal(admitted.status, 200);
+  await admitted.arrayBuffer();
+  console.log(
+    'PASS: actual ' +
+      app +
+      ' default profile denies HTML, applies intended native discovery and admits header auth',
+  );
   const target = isImmich ? '/api/auth/status' : '/System/Info';
   const validator = isImmich ? '/api/users/me' : '/Users/Me';
   const negativePaths = isImmich

@@ -1,5 +1,9 @@
 # Open WebUI v0.14.3: native-auth exposure filtering
 
+## Modern mode
+
+See [three admission modes](../private/README.md). The sections below describe the historical app-aware compatibility policy and original regression evidence. Modern browser/header-authorized requests pass through without app-specific parsers; only explicitly enabled native routes can be reached before application authentication. Deploy with the new browser secret and ticket Durable Object binding.
+
 **Status:** version-pinned local integration candidate. Tested against the released Open WebUI 0.14.3 Python distribution and its actual authentication endpoints, not yet against a deployed Cloudflare zone or the owner's instance. Source tag [`v0.14.3`](https://github.com/open-webui/open-webui/tree/v0.14.3), commit `dd63cdd5ee1124ca10ac73bdea8fae7744dc5be5`.
 
 ## Scope and setup

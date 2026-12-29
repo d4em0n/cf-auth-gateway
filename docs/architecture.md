@@ -1,5 +1,9 @@
 # Architectural decisions
 
+## Modern admission modes
+
+See [three admission modes](private/README.md). The sections below describe the historical app-aware compatibility policy and original regression evidence. Modern browser/header-authorized requests pass through without app-specific parsers; only explicitly enabled native routes can be reached before application authentication. Deploy with the new browser secret and ticket Durable Object binding.
+
 ## Recognition, not authorization
 
 The Worker limits how much of the upstream application is reachable by an unauthenticated caller. A cached fingerprint records that the token was **previously** accepted by the origin; it is not a promise that the token remains valid. Access is still controlled by the application.

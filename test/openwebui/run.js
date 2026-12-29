@@ -12,8 +12,11 @@ if (new URL(origin).hostname !== '127.0.0.1')
 const email = process.env.OWUI_TEST_EMAIL;
 const password = process.env.OWUI_TEST_PASSWORD;
 if (!email || !password) throw new Error('Set synthetic OWUI_TEST_EMAIL and OWUI_TEST_PASSWORD');
-const profile = await loadProfile(
+const unifiedProfile = await loadProfile(
   new URL('../../profiles/open-webui-v0.14.3.yaml', import.meta.url),
+);
+const profile = await loadProfile(
+  new URL('../fixtures/legacy-profiles/open-webui-v0.14.3.yaml', import.meta.url),
 );
 const url = 'https://' + profile.hostname;
 const version = await fetch(origin + '/api/version').then((r) => r.json());
@@ -88,6 +91,29 @@ async function blocked(path, options, expected) {
   await r.text();
 }
 try {
+  const outer = createGateway(unifiedProfile, { fetchUpstream });
+  const outerEnv = {
+    ...environment,
+    EDGE_GATEWAY_KEY: 'real-fixture-outer-header-secret-1234567890',
+  };
+  const outerRequest = (path, headers = {}) =>
+    outer(
+      new Request(url + path, { headers: { 'CF-Connecting-IP': '192.0.2.1', ...headers } }),
+      outerEnv,
+    );
+  const beforeOuter = calls.length;
+  assert.equal((await outerRequest('/api/config')).status, 401);
+  assert.equal((await outerRequest('/')).status, 401);
+  assert.equal(calls.length, beforeOuter);
+  const allowed = await outerRequest('/api/config', {
+    'X-CF-Gateway-Key': outerEnv.EDGE_GATEWAY_KEY,
+  });
+  assert.equal(allowed.status, 200);
+  await allowed.arrayBuffer();
+  assert.equal(calls.length, beforeOuter + 1);
+  console.log(
+    'PASS: actual Open WebUI default profile denies anonymous discovery and admits header-authenticated discovery',
+  );
   // Safe negative tests, no exploit payloads. Demonstrate zero backend requests.
   for (const path of [
     '/api/v1/chats/',

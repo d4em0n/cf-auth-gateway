@@ -1,3 +1,5 @@
+import { GATE_COOKIE, stripGateHeaders } from './edge-auth.js';
+
 /**
  * The origin is fixed by Worker configuration. Clients cannot choose it.
  * In production, the origin reverse proxy MUST verify ORIGIN_GATEWAY_SECRET.
@@ -33,7 +35,7 @@ export function resolveOrigin(environment, profile) {
 }
 
 export function upstreamHeaders(request, environment) {
-  const headers = new Headers(request.headers);
+  const headers = stripGateHeaders(request);
 
   // Never trust a caller-supplied identity or gateway verification header.
   for (const name of [
@@ -46,6 +48,7 @@ export function upstreamHeaders(request, environment) {
     'X-Real-IP',
     'X-Original-URL',
     'X-Rewrite-URL',
+    'X-CF-Gateway-Key',
   ]) {
     headers.delete(name);
   }
@@ -109,6 +112,18 @@ export async function proxyRequest(request, environment, origin, fetchUpstream) 
   }
 
   const headers = new Headers(response.headers);
+  // The origin cannot set, clear, or overwrite the independent gate session.
+  // Preserve distinct application cookies, including Expires commas.
+  if (headers.has('Set-Cookie')) {
+    const cookies =
+      typeof headers.getSetCookie === 'function'
+        ? headers.getSetCookie()
+        : headers.getAll('Set-Cookie');
+    headers.delete('Set-Cookie');
+    for (const cookie of cookies)
+      if (!new RegExp('(?:^|,\\s*)' + GATE_COOKIE + '\\s*=', 'i').test(cookie.trim()))
+        headers.append('Set-Cookie', cookie);
+  }
   headers.set('Cache-Control', 'private, no-store, no-transform');
   headers.delete('CDN-Cache-Control');
   headers.delete('Cloudflare-CDN-Cache-Control');

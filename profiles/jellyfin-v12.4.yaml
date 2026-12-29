@@ -1,16 +1,17 @@
 schemaVersion: 2
 id: jellyfin-v124
 hostname: media.example.com
-epoch: 1
+epoch: 2
+edgeAuth:
+  browser: true
+  header: true
+  native: true
 credentialPolicy:
   denyHeaders: [X-Emby-Authorization, X-Emby-Token, X-MediaBrowser-Token]
   denyQuery: [api_key]
 routes:
   - access: public
-    methods: [GET, HEAD]
-    exact: [/, /web, /web/index.html, /favicon.ico, /robots.txt]
-    prefix: [/web/]
-  - access: public
+    native: true
     methods: [GET]
     caseInsensitiveExact: true
     exact:
@@ -23,11 +24,13 @@ routes:
         /QuickConnect/Enabled,
       ]
   - access: auth_flow
+    native: true
     methods: [POST]
     caseInsensitiveExact: true
     exact: [/System/Ping]
     rateLimit: true
   - access: auth_flow
+    native: true
     methods: [POST]
     caseInsensitiveExact: true
     exact: [/Users/AuthenticateByName]
