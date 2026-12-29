@@ -1,0 +1,12 @@
+# Independent private gate. All application authorization stays at the origin.
+schemaVersion: 2
+id: private-header
+hostname: private.example.com
+epoch: 1
+edgeAuth:
+  type: header
+  mode: private
+routes: []
+credentials: []
+retentionDays: 1
+validationTimeoutMs: 2500

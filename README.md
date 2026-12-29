@@ -99,3 +99,7 @@ npm run audit -- --compare old.yaml new.yaml
 ```
 
 The report enumerates each non-authenticated route declaration, its method, effective contract and rate-limit flag, plus fixed credential validators and known gaps. Public prefixes count as method/prefix declarations, **not** as a measured number of upstream endpoints. A legacy route with no request contract, an explicitly open JSON object, an opaque body or a missing gateway auth rate limiter is a review finding, not necessarily a vulnerability. The comparison shows added/removed declarations and changed contracts or validator/credential-policy/retention settings; it does not infer upstream behavior or automatically approve exceptions. Keep actual app integration tests and human review as the compatibility gate. No audit code or extra dependencies are shipped in the Worker.
+
+### Independent private edge authentication
+
+Optional [private gateway mode](docs/private/README.md) requires a separate edge-only credential before any public or authenticated request reaches the application. Use `edgeAuth: { type: header }` to retain app-aware rules or explicit `mode: private` with empty app rules for generic private ingress. Basic auth is also supported for clients that do not need their own Authorization header. All gate secrets stay in Worker secret bindings.

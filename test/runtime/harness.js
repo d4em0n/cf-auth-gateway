@@ -42,6 +42,7 @@ export async function runtimeGateway(originScript, options = {}) {
           ORIGIN_URL: 'https://origin.fixture.test',
           ORIGIN_GATEWAY_SECRET: secret,
           HMAC_SECRET: 'runtime-hmac-secret-with-at-least-32-characters',
+          ...options.bindings,
         },
         outboundService: options.outboundService ?? 'origin',
       },

@@ -46,6 +46,7 @@ export function upstreamHeaders(request, environment) {
     'X-Real-IP',
     'X-Original-URL',
     'X-Rewrite-URL',
+    'X-CF-Gateway-Key',
   ]) {
     headers.delete(name);
   }

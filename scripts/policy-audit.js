@@ -35,6 +35,11 @@ function intersects(a, b) {
 export function auditPolicy(profile) {
   const entries = [];
   const findings = [];
+  if (profile.edgeAuth?.mode === 'private')
+    findings.push({
+      code: 'PRIVATE_EDGE_ONLY',
+      message: 'No app-aware route/contracts after edge authentication',
+    });
   for (const [index, route] of profile.routes.entries()) {
     for (const method of route.methods) {
       for (const matcher of matchers(route)) {
@@ -78,6 +83,9 @@ export function auditPolicy(profile) {
     profile: profile.id,
     hostname: profile.hostname,
     schemaVersion: profile.schemaVersion,
+    edgeAuth: profile.edgeAuth
+      ? { type: profile.edgeAuth.type, mode: profile.edgeAuth.mode ?? 'layered' }
+      : null,
     epoch: profile.epoch,
     counts: {
       exactMethodEntries: entries.filter((e) => e.kind === 'exact').length,
@@ -142,6 +150,7 @@ export function comparePolicies(before, after) {
     'schemaVersion',
     'credentialSources',
     'credentialPolicy',
+    'edgeAuth',
     'retentionDays',
     'validationTimeoutMs',
     'epoch',

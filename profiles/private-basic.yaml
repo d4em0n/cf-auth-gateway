@@ -1,0 +1,12 @@
+# For clients that do not need their own Authorization header.
+schemaVersion: 2
+id: private-basic
+hostname: private.example.com
+epoch: 1
+edgeAuth:
+  type: basic
+  mode: private
+routes: []
+credentials: []
+retentionDays: 1
+validationTimeoutMs: 2500

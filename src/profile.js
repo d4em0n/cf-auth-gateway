@@ -14,6 +14,7 @@ const PROFILE_FIELDS = [
   'routes',
   'credentials',
   'credentialPolicy',
+  'edgeAuth',
   'retentionDays',
   'validationTimeoutMs',
 ];
@@ -223,6 +224,18 @@ export function validateProfile(profile) {
   }
 
   assertIdentifier(profile.id, 'profile.id');
+  if (profile.edgeAuth !== undefined) {
+    if (profile.schemaVersion !== 2) throw new Error('edgeAuth requires schemaVersion 2');
+    assertObject(profile.edgeAuth, 'edgeAuth', ['type', 'mode']);
+    if (!['header', 'basic'].includes(profile.edgeAuth.type))
+      throw new Error('edgeAuth.type must be header or basic');
+    if (
+      profile.edgeAuth.mode !== undefined &&
+      !['layered', 'private'].includes(profile.edgeAuth.mode)
+    )
+      throw new Error('edgeAuth.mode must be layered or private');
+  }
+  const privateMode = profile.edgeAuth?.mode === 'private';
 
   if (
     typeof profile.hostname !== 'string' ||
@@ -254,6 +267,15 @@ export function validateProfile(profile) {
   }
 
   profile.routes.forEach((route, index) => validateRoute(route, index, profile.schemaVersion));
+  if (
+    privateMode &&
+    (profile.routes.length !== 0 ||
+      profile.credentials?.length !== 0 ||
+      profile.credentialPolicy !== undefined)
+  )
+    throw new Error(
+      'private edge mode requires empty routes/credentials and no credentialPolicy; use layered to keep application policy',
+    );
 
   const strict = profile.credentialPolicy !== undefined;
   if (strict) {
@@ -272,7 +294,7 @@ export function validateProfile(profile) {
   const maximum = strict ? 8 : 4;
   if (
     !Array.isArray(profile.credentials) ||
-    profile.credentials.length === 0 ||
+    (!privateMode && profile.credentials.length === 0) ||
     profile.credentials.length > maximum
   ) {
     throw new Error(`profile.credentials must contain between 1 and ${maximum} schemes`);
