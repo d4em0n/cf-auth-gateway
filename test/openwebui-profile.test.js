@@ -5,7 +5,9 @@ import { validateProfile, matchRoute } from '../src/profile.js';
 import { enforceRequestContract } from '../src/request-contract.js';
 import { createGateway } from '../src/gateway.js';
 
-const profile = await loadProfile(new URL('../profiles/open-webui-v0.14.3.yaml', import.meta.url));
+const profile = await loadProfile(
+  new URL('./fixtures/legacy-profiles/open-webui-v0.14.3.yaml', import.meta.url),
+);
 const refresh = '/api/v1/auths/sessions/refresh/browser';
 const contract = profile.routes.find((r) => r.exact?.includes(refresh)).request;
 const path = 'https://' + profile.hostname + refresh;

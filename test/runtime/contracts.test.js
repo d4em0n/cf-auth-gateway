@@ -75,7 +75,7 @@ test('workerd bounds chunked bodies and counts bytes even without Content-Length
 
 test('workerd preserves a declared Open WebUI browser proof and rejects nested ambiguity', async (t) => {
   const openWebUI = await loadProfile(
-    new URL('../../profiles/open-webui-v0.14.3.yaml', import.meta.url),
+    new URL('../fixtures/legacy-profiles/open-webui-v0.14.3.yaml', import.meta.url),
   );
   const runtime = await runtimeGateway(origin, { profile: openWebUI });
   t.after(() => runtime.dispose());

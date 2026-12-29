@@ -1,0 +1,24 @@
+name: Isolated Nextcloud compatibility
+on:
+  pull_request:
+    paths:
+      - 'profiles/nextcloud-v35.0.4.yaml'
+      - 'test/nextcloud/**'
+      - 'src/**'
+      - '.github/workflows/nextcloud-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nextcloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Test Nextcloud 35.0.4 with disposable SQLite origin and workerd
+        run: bash test/nextcloud/local.sh

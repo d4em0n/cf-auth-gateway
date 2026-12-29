@@ -1,0 +1,1065 @@
+# Nextcloud Server 35.0.4; root installation, native password login and login flow v2.
+# Replace ocfixtureinstance with the literal instanceid from config.php.
+schemaVersion: 2
+id: nextcloud-v3504
+hostname: cloud.example.com
+epoch: 1
+credentialPolicy:
+  denyHeaders: [X-Remote-User, Remote-User, X-Forwarded-User]
+routes:
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /
+      - /index.php
+      - /status.php
+      - /robots.txt
+      - /favicon.ico
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /login
+      - /index.php/login
+    request:
+      query:
+        user: { maxLength: 255 }
+        redirect_url: { maxLength: 2048 }
+        clear: { maxLength: 8 }
+        direct: { maxLength: 1 }
+  - access: public
+    methods: [GET]
+    exact:
+      - /csrftoken
+      - /index.php/csrftoken
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /apps/theming/css/default.css
+      - /apps/theming/img/accessibility-dark.svg
+      - /apps/theming/img/app-dark.svg
+      - /apps/theming/img/app.svg
+      - /apps/theming/img/background/anatoly-mikhaltsov-butterfly-wing-scale.jpg
+      - /apps/theming/img/background/bernard-spragg-new-zealand-fern.jpg
+      - /apps/theming/img/background/bernie-cetonia-aurata-take-off-composition.jpg
+      - /apps/theming/img/background/dejan-krsmanovic-ribbed-red-metal.jpg
+      - /apps/theming/img/background/eduardo-neves-pedra-azul.jpg
+      - /apps/theming/img/background/european-space-agency-barents-bloom.jpg
+      - /apps/theming/img/background/hannah-maclean-soft-floral.jpg
+      - /apps/theming/img/background/hannes-fritz-flippity-floppity.jpg
+      - /apps/theming/img/background/hannes-fritz-roulette.jpg
+      - /apps/theming/img/background/hannes-fritz-sea-spray.jpg
+      - /apps/theming/img/background/jenna-kim-the-globe-dark.webp
+      - /apps/theming/img/background/jenna-kim-the-globe.webp
+      - /apps/theming/img/background/jo-myoung-hee-fluid-dark.webp
+      - /apps/theming/img/background/jo-myoung-hee-fluid.webp
+      - /apps/theming/img/background/kamil-porembinski-clouds.jpg
+      - /apps/theming/img/background/lali-masriera-yellow-bricks.jpg
+      - /apps/theming/img/background/nasa-waxing-crescent-moon.jpg
+      - /apps/theming/img/background/preview/anatoly-mikhaltsov-butterfly-wing-scale.jpg
+      - /apps/theming/img/background/preview/bernard-spragg-new-zealand-fern.jpg
+      - /apps/theming/img/background/preview/bernie-cetonia-aurata-take-off-composition.jpg
+      - /apps/theming/img/background/preview/dejan-krsmanovic-ribbed-red-metal.jpg
+      - /apps/theming/img/background/preview/eduardo-neves-pedra-azul.jpg
+      - /apps/theming/img/background/preview/european-space-agency-barents-bloom.jpg
+      - /apps/theming/img/background/preview/hannah-maclean-soft-floral.jpg
+      - /apps/theming/img/background/preview/hannes-fritz-flippity-floppity.jpg
+      - /apps/theming/img/background/preview/hannes-fritz-roulette.jpg
+      - /apps/theming/img/background/preview/hannes-fritz-sea-spray.jpg
+      - /apps/theming/img/background/preview/jenna-kim-the-globe.webp
+      - /apps/theming/img/background/preview/jo-myoung-hee-fluid.webp
+      - /apps/theming/img/background/preview/kamil-porembinski-clouds.jpg
+      - /apps/theming/img/background/preview/lali-masriera-yellow-bricks.jpg
+      - /apps/theming/img/background/preview/nasa-waxing-crescent-moon.jpg
+      - /apps/theming/img/background/preview/rawpixel-pink-tapioca-bubbles.jpg
+      - /apps/theming/img/background/preview/stefanus-martanto-setyo-husodo-underwater-ocean.jpg
+      - /apps/theming/img/background/preview/ted-moravec-morning-fog.jpg
+      - /apps/theming/img/background/preview/tommy-chau-already.jpg
+      - /apps/theming/img/background/preview/tommy-chau-lion-rock-hill.jpg
+      - /apps/theming/img/background/preview/zoltan-voros-rhythm-and-blues.jpg
+      - /apps/theming/img/background/rawpixel-pink-tapioca-bubbles.jpg
+      - /apps/theming/img/background/stefanus-martanto-setyo-husodo-underwater-ocean.jpg
+      - /apps/theming/img/background/ted-moravec-morning-fog.jpg
+      - /apps/theming/img/background/tommy-chau-already.jpg
+      - /apps/theming/img/background/tommy-chau-lion-rock-hill.jpg
+      - /apps/theming/img/background/zoltan-voros-rhythm-and-blues.jpg
+      - /apps/theming/img/dark-highcontrast.jpg
+      - /apps/theming/img/dark.jpg
+      - /apps/theming/img/default-source.svg
+      - /apps/theming/img/default.jpg
+      - /apps/theming/img/light-highcontrast.jpg
+      - /apps/theming/img/light.jpg
+      - /apps/theming/img/opendyslexic.jpg
+      - /apps/theming/img/reduced-motion.jpg
+      - /apps/theming/l10n/ar.js
+      - /apps/theming/l10n/ast.js
+      - /apps/theming/l10n/bg.js
+      - /apps/theming/l10n/ca.js
+      - /apps/theming/l10n/cs.js
+      - /apps/theming/l10n/da.js
+      - /apps/theming/l10n/de.js
+      - /apps/theming/l10n/de_DE.js
+      - /apps/theming/l10n/el.js
+      - /apps/theming/l10n/en_GB.js
+      - /apps/theming/l10n/es.js
+      - /apps/theming/l10n/es_EC.js
+      - /apps/theming/l10n/es_MX.js
+      - /apps/theming/l10n/et_EE.js
+      - /apps/theming/l10n/eu.js
+      - /apps/theming/l10n/fa.js
+      - /apps/theming/l10n/fi.js
+      - /apps/theming/l10n/fr.js
+      - /apps/theming/l10n/ga.js
+      - /apps/theming/l10n/gl.js
+      - /apps/theming/l10n/hr.js
+      - /apps/theming/l10n/hu.js
+      - /apps/theming/l10n/id.js
+      - /apps/theming/l10n/is.js
+      - /apps/theming/l10n/it.js
+      - /apps/theming/l10n/ja.js
+      - /apps/theming/l10n/ka.js
+      - /apps/theming/l10n/ko.js
+      - /apps/theming/l10n/lo.js
+      - /apps/theming/l10n/lt_LT.js
+      - /apps/theming/l10n/mk.js
+      - /apps/theming/l10n/mn.js
+      - /apps/theming/l10n/nb.js
+      - /apps/theming/l10n/nl.js
+      - /apps/theming/l10n/pl.js
+      - /apps/theming/l10n/pt_BR.js
+      - /apps/theming/l10n/pt_PT.js
+      - /apps/theming/l10n/ro.js
+      - /apps/theming/l10n/ru.js
+      - /apps/theming/l10n/sc.js
+      - /apps/theming/l10n/sk.js
+      - /apps/theming/l10n/sl.js
+      - /apps/theming/l10n/sr.js
+      - /apps/theming/l10n/sv.js
+      - /apps/theming/l10n/sw.js
+      - /apps/theming/l10n/tr.js
+      - /apps/theming/l10n/ug.js
+      - /apps/theming/l10n/uk.js
+      - /apps/theming/l10n/vi.js
+      - /apps/theming/l10n/zh_CN.js
+      - /apps/theming/l10n/zh_HK.js
+      - /apps/theming/l10n/zh_TW.js
+      - /apps/twofactor_backupcodes/css/style.css
+      - /apps/twofactor_backupcodes/l10n/af.js
+      - /apps/twofactor_backupcodes/l10n/ar.js
+      - /apps/twofactor_backupcodes/l10n/ast.js
+      - /apps/twofactor_backupcodes/l10n/bg.js
+      - /apps/twofactor_backupcodes/l10n/ca.js
+      - /apps/twofactor_backupcodes/l10n/cs.js
+      - /apps/twofactor_backupcodes/l10n/da.js
+      - /apps/twofactor_backupcodes/l10n/de.js
+      - /apps/twofactor_backupcodes/l10n/de_DE.js
+      - /apps/twofactor_backupcodes/l10n/el.js
+      - /apps/twofactor_backupcodes/l10n/en_GB.js
+      - /apps/twofactor_backupcodes/l10n/eo.js
+      - /apps/twofactor_backupcodes/l10n/es.js
+      - /apps/twofactor_backupcodes/l10n/es_419.js
+      - /apps/twofactor_backupcodes/l10n/es_AR.js
+      - /apps/twofactor_backupcodes/l10n/es_CL.js
+      - /apps/twofactor_backupcodes/l10n/es_CO.js
+      - /apps/twofactor_backupcodes/l10n/es_CR.js
+      - /apps/twofactor_backupcodes/l10n/es_DO.js
+      - /apps/twofactor_backupcodes/l10n/es_EC.js
+      - /apps/twofactor_backupcodes/l10n/es_GT.js
+      - /apps/twofactor_backupcodes/l10n/es_HN.js
+      - /apps/twofactor_backupcodes/l10n/es_MX.js
+      - /apps/twofactor_backupcodes/l10n/es_NI.js
+      - /apps/twofactor_backupcodes/l10n/es_PA.js
+      - /apps/twofactor_backupcodes/l10n/es_PE.js
+      - /apps/twofactor_backupcodes/l10n/es_PR.js
+      - /apps/twofactor_backupcodes/l10n/es_PY.js
+      - /apps/twofactor_backupcodes/l10n/es_SV.js
+      - /apps/twofactor_backupcodes/l10n/es_UY.js
+      - /apps/twofactor_backupcodes/l10n/et_EE.js
+      - /apps/twofactor_backupcodes/l10n/eu.js
+      - /apps/twofactor_backupcodes/l10n/fa.js
+      - /apps/twofactor_backupcodes/l10n/fi.js
+      - /apps/twofactor_backupcodes/l10n/fr.js
+      - /apps/twofactor_backupcodes/l10n/ga.js
+      - /apps/twofactor_backupcodes/l10n/gl.js
+      - /apps/twofactor_backupcodes/l10n/he.js
+      - /apps/twofactor_backupcodes/l10n/hr.js
+      - /apps/twofactor_backupcodes/l10n/hu.js
+      - /apps/twofactor_backupcodes/l10n/id.js
+      - /apps/twofactor_backupcodes/l10n/is.js
+      - /apps/twofactor_backupcodes/l10n/it.js
+      - /apps/twofactor_backupcodes/l10n/ja.js
+      - /apps/twofactor_backupcodes/l10n/ka.js
+      - /apps/twofactor_backupcodes/l10n/ka_GE.js
+      - /apps/twofactor_backupcodes/l10n/ko.js
+      - /apps/twofactor_backupcodes/l10n/lo.js
+      - /apps/twofactor_backupcodes/l10n/lt_LT.js
+      - /apps/twofactor_backupcodes/l10n/lv.js
+      - /apps/twofactor_backupcodes/l10n/mk.js
+      - /apps/twofactor_backupcodes/l10n/mn.js
+      - /apps/twofactor_backupcodes/l10n/nb.js
+      - /apps/twofactor_backupcodes/l10n/nl.js
+      - /apps/twofactor_backupcodes/l10n/pl.js
+      - /apps/twofactor_backupcodes/l10n/pt_BR.js
+      - /apps/twofactor_backupcodes/l10n/pt_PT.js
+      - /apps/twofactor_backupcodes/l10n/ro.js
+      - /apps/twofactor_backupcodes/l10n/ru.js
+      - /apps/twofactor_backupcodes/l10n/sc.js
+      - /apps/twofactor_backupcodes/l10n/sk.js
+      - /apps/twofactor_backupcodes/l10n/sl.js
+      - /apps/twofactor_backupcodes/l10n/sq.js
+      - /apps/twofactor_backupcodes/l10n/sr.js
+      - /apps/twofactor_backupcodes/l10n/sv.js
+      - /apps/twofactor_backupcodes/l10n/sw.js
+      - /apps/twofactor_backupcodes/l10n/tr.js
+      - /apps/twofactor_backupcodes/l10n/ug.js
+      - /apps/twofactor_backupcodes/l10n/uk.js
+      - /apps/twofactor_backupcodes/l10n/zh_CN.js
+      - /apps/twofactor_backupcodes/l10n/zh_HK.js
+      - /apps/twofactor_backupcodes/l10n/zh_TW.js
+      - /core/css/animations.css
+      - /core/css/apps.css
+      - /core/css/exception.css
+      - /core/css/fixes.css
+      - /core/css/functions.css
+      - /core/css/global.css
+      - /core/css/guest.css
+      - /core/css/header.css
+      - /core/css/icons.css
+      - /core/css/inputs.css
+      - /core/css/login/authpicker.css
+      - /core/css/mobile.css
+      - /core/css/public.css
+      - /core/css/server.css
+      - /core/css/styles.css
+      - /core/css/toast.css
+      - /core/css/tooltip.css
+      - /core/css/variables.css
+      - /core/css/whatsnew.css
+      - /core/fonts/NotoSans-Bold-cyrillic-ext.woff2
+      - /core/fonts/NotoSans-Bold-cyrillic.woff2
+      - /core/fonts/NotoSans-Bold-devanagari.woff2
+      - /core/fonts/NotoSans-Bold-greek-ext.woff2
+      - /core/fonts/NotoSans-Bold-greek.woff2
+      - /core/fonts/NotoSans-Bold-latin-ext.woff2
+      - /core/fonts/NotoSans-Bold-latin.woff2
+      - /core/fonts/NotoSans-Bold-vietnamese.woff2
+      - /core/fonts/NotoSans-Bold.ttf
+      - /core/fonts/NotoSans-Regular-cyrillic-ext.woff2
+      - /core/fonts/NotoSans-Regular-cyrillic.woff2
+      - /core/fonts/NotoSans-Regular-devanagari.woff2
+      - /core/fonts/NotoSans-Regular-greek-ext.woff2
+      - /core/fonts/NotoSans-Regular-greek.woff2
+      - /core/fonts/NotoSans-Regular-latin-ext.woff2
+      - /core/fonts/NotoSans-Regular-latin.woff2
+      - /core/fonts/NotoSans-Regular-vietnamese.woff2
+      - /core/fonts/NotoSans-Regular.ttf
+      - /core/fonts/NotoSansHK-Regular.ttf
+      - /core/fonts/NotoSansJP-Regular.ttf
+      - /core/fonts/NotoSansKR-Regular.ttf
+      - /core/fonts/NotoSansSC-Regular.ttf
+      - /core/fonts/NotoSansTC-Regular.ttf
+      - /core/img/actions/add-folder-description.svg
+      - /core/img/actions/add.svg
+      - /core/img/actions/address.png
+      - /core/img/actions/address.svg
+      - /core/img/actions/alert-outline.svg
+      - /core/img/actions/arrow-left.svg
+      - /core/img/actions/arrow-right.svg
+      - /core/img/actions/audio-off.svg
+      - /core/img/actions/audio.svg
+      - /core/img/actions/bluesky.svg
+      - /core/img/actions/caret-white.svg
+      - /core/img/actions/caret.svg
+      - /core/img/actions/change.svg
+      - /core/img/actions/checkbox-mark-dark.svg
+      - /core/img/actions/checkbox-mark-white.svg
+      - /core/img/actions/checkbox-mark.svg
+      - /core/img/actions/checkbox-mixed-dark.svg
+      - /core/img/actions/checkbox-mixed-white.svg
+      - /core/img/actions/checkbox-mixed.svg
+      - /core/img/actions/checkmark-white.svg
+      - /core/img/actions/checkmark.png
+      - /core/img/actions/checkmark.svg
+      - /core/img/actions/clippy.svg
+      - /core/img/actions/close.svg
+      - /core/img/actions/comment.png
+      - /core/img/actions/comment.svg
+      - /core/img/actions/confirm-fade.svg
+      - /core/img/actions/confirm-white.svg
+      - /core/img/actions/confirm.svg
+      - /core/img/actions/delete.png
+      - /core/img/actions/delete.svg
+      - /core/img/actions/details.svg
+      - /core/img/actions/disabled-user.svg
+      - /core/img/actions/disabled-users.svg
+      - /core/img/actions/download.png
+      - /core/img/actions/download.svg
+      - /core/img/actions/edit.svg
+      - /core/img/actions/error-white.svg
+      - /core/img/actions/error.svg
+      - /core/img/actions/external.svg
+      - /core/img/actions/filter.svg
+      - /core/img/actions/fullscreen.svg
+      - /core/img/actions/group.svg
+      - /core/img/actions/history.png
+      - /core/img/actions/history.svg
+      - /core/img/actions/info-white.svg
+      - /core/img/actions/info.png
+      - /core/img/actions/info.svg
+      - /core/img/actions/logout.svg
+      - /core/img/actions/mail-outline.svg
+      - /core/img/actions/mail.svg
+      - /core/img/actions/mastodon.svg
+      - /core/img/actions/menu-sidebar.svg
+      - /core/img/actions/menu.svg
+      - /core/img/actions/more-white.svg
+      - /core/img/actions/more.png
+      - /core/img/actions/more.svg
+      - /core/img/actions/password-white.svg
+      - /core/img/actions/password.png
+      - /core/img/actions/password.svg
+      - /core/img/actions/pause.svg
+      - /core/img/actions/phone-outline.svg
+      - /core/img/actions/phone.svg
+      - /core/img/actions/play-add.svg
+      - /core/img/actions/play-next.svg
+      - /core/img/actions/play-previous.svg
+      - /core/img/actions/play.svg
+      - /core/img/actions/profile.svg
+      - /core/img/actions/projects.svg
+      - /core/img/actions/public-white.svg
+      - /core/img/actions/public.svg
+      - /core/img/actions/quota.svg
+      - /core/img/actions/recent.svg
+      - /core/img/actions/rename.svg
+      - /core/img/actions/screen-off.svg
+      - /core/img/actions/screen.svg
+      - /core/img/actions/search.svg
+      - /core/img/actions/settings-dark.svg
+      - /core/img/actions/settings.svg
+      - /core/img/actions/share.png
+      - /core/img/actions/share.svg
+      - /core/img/actions/shared.svg
+      - /core/img/actions/sound-off.svg
+      - /core/img/actions/sound.svg
+      - /core/img/actions/star-dark.svg
+      - /core/img/actions/star-rounded.svg
+      - /core/img/actions/star.png
+      - /core/img/actions/star.svg
+      - /core/img/actions/starred.png
+      - /core/img/actions/starred.svg
+      - /core/img/actions/tag.png
+      - /core/img/actions/tag.svg
+      - /core/img/actions/template-add.svg
+      - /core/img/actions/timezone.svg
+      - /core/img/actions/toggle-background.svg
+      - /core/img/actions/toggle-filelist.svg
+      - /core/img/actions/toggle-pictures.svg
+      - /core/img/actions/toggle.svg
+      - /core/img/actions/triangle-e.svg
+      - /core/img/actions/triangle-n.svg
+      - /core/img/actions/triangle-s.svg
+      - /core/img/actions/twitter.svg
+      - /core/img/actions/unshare.svg
+      - /core/img/actions/upload.svg
+      - /core/img/actions/user-admin.svg
+      - /core/img/actions/user.svg
+      - /core/img/actions/verified.svg
+      - /core/img/actions/verify.svg
+      - /core/img/actions/verifying.svg
+      - /core/img/actions/video-off.svg
+      - /core/img/actions/video-switch.svg
+      - /core/img/actions/video.svg
+      - /core/img/actions/view-close.svg
+      - /core/img/actions/view-download.svg
+      - /core/img/actions/view-next.svg
+      - /core/img/actions/view-pause.svg
+      - /core/img/actions/view-play.svg
+      - /core/img/actions/view-previous.svg
+      - /core/img/apps/circles.svg
+      - /core/img/apps/notes.svg
+      - /core/img/apps/richdocuments.svg
+      - /core/img/apps/richdocumentscode.svg
+      - /core/img/apps/spreed.svg
+      - /core/img/appstore.svg
+      - /core/img/bluesky-light.svg
+      - /core/img/bluesky.svg
+      - /core/img/breadcrumb.svg
+      - /core/img/caldav/attendees.png
+      - /core/img/caldav/attendees.svg
+      - /core/img/caldav/description.png
+      - /core/img/caldav/description.svg
+      - /core/img/caldav/link.png
+      - /core/img/caldav/link.svg
+      - /core/img/caldav/location.png
+      - /core/img/caldav/location.svg
+      - /core/img/caldav/organizer.png
+      - /core/img/caldav/organizer.svg
+      - /core/img/caldav/time.png
+      - /core/img/caldav/time.svg
+      - /core/img/caldav/title.png
+      - /core/img/caldav/title.svg
+      - /core/img/categories/auth.svg
+      - /core/img/categories/bundles.svg
+      - /core/img/categories/customization.svg
+      - /core/img/categories/dashboard.svg
+      - /core/img/categories/files.svg
+      - /core/img/categories/games.svg
+      - /core/img/categories/integration.svg
+      - /core/img/categories/monitoring.svg
+      - /core/img/categories/multimedia.svg
+      - /core/img/categories/office.svg
+      - /core/img/categories/organization.svg
+      - /core/img/categories/social.svg
+      - /core/img/categories/workflow.svg
+      - /core/img/clients/desktop.svg
+      - /core/img/clients/phone.svg
+      - /core/img/clients/tablet.svg
+      - /core/img/collabora-office.svg
+      - /core/img/desktopapp.svg
+      - /core/img/f-droid.svg
+      - /core/img/facebook-light.svg
+      - /core/img/facebook.svg
+      - /core/img/favicon-fb.png
+      - /core/img/favicon-mask.svg
+      - /core/img/favicon-touch.png
+      - /core/img/favicon-touch.svg
+      - /core/img/favicon.ico
+      - /core/img/favicon.png
+      - /core/img/favicon.svg
+      - /core/img/filetypes/application-pdf.svg
+      - /core/img/filetypes/application.svg
+      - /core/img/filetypes/audio.svg
+      - /core/img/filetypes/file.svg
+      - /core/img/filetypes/folder-drag-accept.svg
+      - /core/img/filetypes/folder-encrypted.svg
+      - /core/img/filetypes/folder-external.svg
+      - /core/img/filetypes/folder-public.svg
+      - /core/img/filetypes/folder-shared.svg
+      - /core/img/filetypes/folder-starred.svg
+      - /core/img/filetypes/folder.svg
+      - /core/img/filetypes/font.svg
+      - /core/img/filetypes/image.svg
+      - /core/img/filetypes/link.svg
+      - /core/img/filetypes/location.svg
+      - /core/img/filetypes/mindmap.svg
+      - /core/img/filetypes/package-x-generic.svg
+      - /core/img/filetypes/text-calendar.svg
+      - /core/img/filetypes/text-code.svg
+      - /core/img/filetypes/text-vcard.svg
+      - /core/img/filetypes/text.svg
+      - /core/img/filetypes/video.svg
+      - /core/img/filetypes/whiteboard.svg
+      - /core/img/filetypes/x-office-document.svg
+      - /core/img/filetypes/x-office-drawing.svg
+      - /core/img/filetypes/x-office-form-template.svg
+      - /core/img/filetypes/x-office-form.svg
+      - /core/img/filetypes/x-office-presentation.svg
+      - /core/img/filetypes/x-office-spreadsheet.svg
+      - /core/img/googleplay.png
+      - /core/img/libreoffice.svg
+      - /core/img/loading-dark.gif
+      - /core/img/loading-small-dark.gif
+      - /core/img/loading-small.gif
+      - /core/img/loading.gif
+      - /core/img/logo/logo-enterprise.png
+      - /core/img/logo/logo-enterprise.svg
+      - /core/img/logo/logo-icon-175px.png
+      - /core/img/logo/logo-mail.png
+      - /core/img/logo/logo.png
+      - /core/img/logo/logo.svg
+      - /core/img/mail.svg
+      - /core/img/mastodon-light.svg
+      - /core/img/mastodon.svg
+      - /core/img/nextcloud-office.svg
+      - /core/img/places/calendar-dark.png
+      - /core/img/places/calendar.png
+      - /core/img/places/calendar.svg
+      - /core/img/places/contacts-dark.png
+      - /core/img/places/contacts.svg
+      - /core/img/places/default-app-icon.svg
+      - /core/img/places/files.svg
+      - /core/img/places/home.svg
+      - /core/img/places/link.svg
+      - /core/img/places/music.svg
+      - /core/img/places/picture.svg
+      - /core/img/rating/s0.svg
+      - /core/img/rating/s1.svg
+      - /core/img/rating/s10.svg
+      - /core/img/rating/s2.svg
+      - /core/img/rating/s3.svg
+      - /core/img/rating/s4.svg
+      - /core/img/rating/s5.svg
+      - /core/img/rating/s6.svg
+      - /core/img/rating/s7.svg
+      - /core/img/rating/s8.svg
+      - /core/img/rating/s9.svg
+      - /core/img/rss.svg
+      - /core/img/twitter.svg
+      - /core/img/x-dark.svg
+      - /core/img/x-light.svg
+      - /core/img/x.svg
+      - /core/js/mimetypelist.js
+      - /core/l10n/ar.js
+      - /core/l10n/ast.js
+      - /core/l10n/be.js
+      - /core/l10n/bg.js
+      - /core/l10n/ca.js
+      - /core/l10n/cs.js
+      - /core/l10n/da.js
+      - /core/l10n/de.js
+      - /core/l10n/de_DE.js
+      - /core/l10n/el.js
+      - /core/l10n/en_GB.js
+      - /core/l10n/es.js
+      - /core/l10n/es_MX.js
+      - /core/l10n/et_EE.js
+      - /core/l10n/eu.js
+      - /core/l10n/fa.js
+      - /core/l10n/fi.js
+      - /core/l10n/fr.js
+      - /core/l10n/ga.js
+      - /core/l10n/gl.js
+      - /core/l10n/hr.js
+      - /core/l10n/hu.js
+      - /core/l10n/id.js
+      - /core/l10n/is.js
+      - /core/l10n/it.js
+      - /core/l10n/ja.js
+      - /core/l10n/ka.js
+      - /core/l10n/ko.js
+      - /core/l10n/lo.js
+      - /core/l10n/lt_LT.js
+      - /core/l10n/mk.js
+      - /core/l10n/mn.js
+      - /core/l10n/nb.js
+      - /core/l10n/nl.js
+      - /core/l10n/pl.js
+      - /core/l10n/pt_BR.js
+      - /core/l10n/pt_PT.js
+      - /core/l10n/ro.js
+      - /core/l10n/ru.js
+      - /core/l10n/sk.js
+      - /core/l10n/sl.js
+      - /core/l10n/sr.js
+      - /core/l10n/sv.js
+      - /core/l10n/sw.js
+      - /core/l10n/th.js
+      - /core/l10n/tr.js
+      - /core/l10n/ug.js
+      - /core/l10n/uk.js
+      - /core/l10n/uz.js
+      - /core/l10n/vi.js
+      - /core/l10n/zh_CN.js
+      - /core/l10n/zh_HK.js
+      - /core/l10n/zh_TW.js
+      - /dist/1404-1404.js
+      - /dist/1545-1545.js
+      - /dist/2229-2229.js
+      - /dist/2311-2311.js
+      - /dist/2426-2426.js
+      - /dist/3108-3108.js
+      - /dist/3261-3261.js
+      - /dist/3276-3276.js
+      - /dist/3354-3354.js
+      - /dist/3373-3373.js
+      - /dist/3874-3874.js
+      - /dist/424-424.js
+      - /dist/4254-4254.js
+      - /dist/428-428.js
+      - /dist/4665-4665.js
+      - /dist/4723-4723.js
+      - /dist/5037-5037.js
+      - /dist/5124-5124.js
+      - /dist/5862-5862.js
+      - /dist/6163-6163.js
+      - /dist/6759-6759.js
+      - /dist/6785-6785.js
+      - /dist/6798-6798.js
+      - /dist/7132-7132.js
+      - /dist/745-745.js
+      - /dist/7471-7471.js
+      - /dist/7859-7859.js
+      - /dist/7883-7883.js
+      - /dist/7916-7916.js
+      - /dist/838-838.js
+      - /dist/857-857.js
+      - /dist/8625-8625.js
+      - /dist/8891-8891.js
+      - /dist/9811-9811.js
+      - /dist/ActivityCommentAction-B9JXSE_Y.chunk.mjs
+      - /dist/ActivityCommentEntry-Bk9Hk1kP.chunk.mjs
+      - /dist/AppstoreBrowse-D-z25o-v.chunk.mjs
+      - /dist/AppstoreDiscover-BzXMlg7w.chunk.mjs
+      - /dist/ArrowRight-CTBHku8f.chunk.mjs
+      - /dist/AuthMechanismRsa-BEpYM1fZ.chunk.mjs
+      - /dist/Check-BT4pWzcR.chunk.mjs
+      - /dist/CommentView-CxzTwYqH.chunk.mjs
+      - /dist/ContentCopy-DV9JPvFH.chunk.mjs
+      - /dist/CredentialsDialog-DPweuSig.chunk.mjs
+      - /dist/DiscoverTypeCarousel-DAOb367l.chunk.mjs
+      - /dist/DiscoverTypePost-CaDBXtdN.chunk.mjs
+      - /dist/DiscoverTypeShowcase-DCBpGZdA.chunk.mjs
+      - /dist/FilePicker-CUCYkc6m-BnSzUEcs.chunk.mjs
+      - /dist/FilesSidebarTab-DsK6akkz.chunk.mjs
+      - /dist/FilesVersionsSidebarTab-Cl0USK2W.chunk.mjs
+      - /dist/GetComments-DyIJl0lh.chunk.mjs
+      - /dist/NcActionButton-B2xnIvCH.chunk.mjs
+      - /dist/NcActionInput-SGEr4-r3.chunk.mjs
+      - /dist/NcActionLink-C7nLuKp2.chunk.mjs
+      - /dist/NcActionRouter-CMBiIlJy.chunk.mjs
+      - /dist/NcActionText-C2MYnVxc.chunk.mjs
+      - /dist/NcAvatar-BEb9fnRw.chunk.mjs
+      - /dist/NcBreadcrumbs-D6JvJD9s.chunk.mjs
+      - /dist/NcCheckboxRadioSwitch-NgBUm0O5.chunk.mjs
+      - /dist/NcChip-D4-48Zqy.chunk.mjs
+      - /dist/NcContent-DM4xU_B9.chunk.mjs
+      - /dist/NcDashboardWidget-BK69EMMw.chunk.mjs
+      - /dist/NcEmojiPicker-CiCuIKlX.chunk.mjs
+      - /dist/NcEmptyContent-CerPsmie.chunk.mjs
+      - /dist/NcPasswordField-CodDMbGG.chunk.mjs
+      - /dist/NcProfileHoverCard-CG9AGlVD.chunk.mjs
+      - /dist/NcRichText-CDFSuTC3.chunk.mjs
+      - /dist/NcSelectTags-D0a2_nzn.chunk.mjs
+      - /dist/NcTextField.vue_vue_type_script_setup_true_lang-Dzch8JcP.chunk.mjs
+      - /dist/NcUploadPicker-BOTZlhj5.chunk.mjs
+      - /dist/NcUserBubble-C7eU3QLO.chunk.mjs
+      - /dist/NcUserStatusIcon-Pqo1z3jh.chunk.mjs
+      - /dist/PencilOutline-DoVRjDOR.chunk.mjs
+      - /dist/Plus-BOz51dhi.chunk.mjs
+      - /dist/ProfilePickerReferenceWidget-D98ZgOYe.chunk.mjs
+      - /dist/ProfilesCustomPicker-CBZ1_N8L.chunk.mjs
+      - /dist/SetStatusModal-Bz13CfDN.chunk.mjs
+      - /dist/SidebarTab-CvcRktc8.chunk.mjs
+      - /dist/SystemTagPicker-CP_GupK-.chunk.mjs
+      - /dist/TrayArrowDown-CCzzHXbb.chunk.mjs
+      - /dist/UpdateAllDialog-Ci6I9iDi.chunk.mjs
+      - /dist/Web-H0R849KZ.chunk.mjs
+      - /dist/_plugin-vue_export-helper-DN5_UG7E.chunk.mjs
+      - /dist/activity-BR5W6Ecp.chunk.mjs
+      - /dist/api-DBSvPrAG.chunk.mjs
+      - /dist/appstore-AppstoreBrowse-BmXPxQ1G.chunk.css
+      - /dist/appstore-AppstoreDiscover-D5SWaP1O.chunk.css
+      - /dist/appstore-DiscoverTypeCarousel--4FoDSYW.chunk.css
+      - /dist/appstore-DiscoverTypeShowcase-BsnvP-Fa.chunk.css
+      - /dist/appstore-appstore-main-C0vSpMnG.chunk.css
+      - /dist/appstore-main.css
+      - /dist/appstore-main.mjs
+      - /dist/autolink-DnbDu1J2.chunk.mjs
+      - /dist/be-tarask-BrU5_jnr.chunk.mjs
+      - /dist/comments-ActivityCommentAction-BNcHFi_U.chunk.css
+      - /dist/comments-ActivityCommentEntry-DkLG8AtJ.chunk.css
+      - /dist/comments-comments-app.css
+      - /dist/comments-comments-app.mjs
+      - /dist/comments-comments-tab.css
+      - /dist/comments-comments-tab.mjs
+      - /dist/comments-init.css
+      - /dist/comments-init.mjs
+      - /dist/common-AuthMechanismRsa-DGFpo-hc.chunk.css
+      - /dist/common-Check-BotKuLqk.chunk.css
+      - /dist/common-CommentView-f1JWd1O0.chunk.css
+      - /dist/common-ContentCopy-D7mIRwIy.chunk.css
+      - /dist/common-DiscoverTypePost-CpeIz2iE.chunk.css
+      - /dist/common-FilePicker-CUCYkc6m-DVWXGmfE.chunk.css
+      - /dist/common-FilesSidebarTab-1LZRFXQC.chunk.css
+      - /dist/common-NcActionButton-BQBDvDX2.chunk.css
+      - /dist/common-NcActionInput-CH1xpbF6.chunk.css
+      - /dist/common-NcActionLink-iJnZg6ii.chunk.css
+      - /dist/common-NcActionRouter-C1KErZDl.chunk.css
+      - /dist/common-NcActionText-BzbAkUEn.chunk.css
+      - /dist/common-NcAvatar-o8Woel4F.chunk.css
+      - /dist/common-NcBreadcrumbs-cz7E3Mo9.chunk.css
+      - /dist/common-NcCheckboxRadioSwitch-BIWEl6yU.chunk.css
+      - /dist/common-NcChip-Som-mR4B.chunk.css
+      - /dist/common-NcContent-Cb2hocgW.chunk.css
+      - /dist/common-NcDashboardWidget-Cd52qQOs.chunk.css
+      - /dist/common-NcEmojiPicker-ChsL0oK6.chunk.css
+      - /dist/common-NcEmptyContent-Don1d5Bd.chunk.css
+      - /dist/common-NcGuestContent-BezK2wMx.chunk.css
+      - /dist/common-NcPasswordField-Crp_EMfV.chunk.css
+      - /dist/common-NcProfileHoverCard-ONd1A-xb.chunk.css
+      - /dist/common-NcRichText-DVtX8ulO.chunk.css
+      - /dist/common-NcUploadPicker-DxmLDpVs.chunk.css
+      - /dist/common-NcUserBubble-f2DD9EAL.chunk.css
+      - /dist/common-NcUserStatusIcon-Bq_6hmXG.chunk.css
+      - /dist/common-Plus-3plNpBrB.chunk.css
+      - /dist/common-TrayArrowDown-BEbvWlY3.chunk.css
+      - /dist/common-UpdateAllDialog-CZVJ1CV6.chunk.css
+      - /dist/common-Web-B5YBBomo.chunk.css
+      - /dist/common-autolink-BUp17iXO.chunk.css
+      - /dist/common-be-tarask-BWNFKLbC.chunk.css
+      - /dist/common-createElementId-C_oBIsvc.chunk.css
+      - /dist/common-externalStorageUtils-B7Bbzm8f.chunk.css
+      - /dist/common-formatRelative-pXJ_-D_I.chunk.css
+      - /dist/common-index-14lNLyTj.chunk.css
+      - /dist/common-index-BEcUzkBG.chunk.css
+      - /dist/common-index-DPZW_E95.chunk.css
+      - /dist/common-index-bfXBK-tQ.chunk.css
+      - /dist/common-index-h-QzHxar.chunk.css
+      - /dist/common-mdi-BLy_5KUQ.chunk.css
+      - /dist/common-refreshStyles-DsizfXUv.chunk.css
+      - /dist/common-zh-TW-DBPTxogX.chunk.css
+      - /dist/core-ajax-cron.js
+      - /dist/core-common.js
+      - /dist/core-install.js
+      - /dist/core-legacy-unified-search.js
+      - /dist/core-login.js
+      - /dist/core-login_flow.js
+      - /dist/core-main.js
+      - /dist/core-maintenance.js
+      - /dist/core-public-page-menu.js
+      - /dist/core-public-page-user-menu.js
+      - /dist/core-public.js
+      - /dist/core-public_share_auth.js
+      - /dist/core-recommendedapps.js
+      - /dist/core-twofactor-request-token.js
+      - /dist/core-unified-search.js
+      - /dist/core-unsupported-browser-redirect.js
+      - /dist/core-unsupported-browser.js
+      - /dist/core-update.js
+      - /dist/createElementId-Dj7HgGNN.chunk.mjs
+      - /dist/dashboard-dashboard-main-DBQeZOKy.chunk.css
+      - /dist/dashboard-main.css
+      - /dist/dashboard-main.mjs
+      - /dist/dav-BC3QFGRF.chunk.mjs
+      - /dist/dav-dav-settings-admin-caldav-DFe1AMbU.chunk.css
+      - /dist/dav-dav-settings-admin-example-content-BAuWpcVk.chunk.css
+      - /dist/dav-dav-settings-personal-availability-86q6-LKF.chunk.css
+      - /dist/dav-settings-admin-caldav.css
+      - /dist/dav-settings-admin-caldav.mjs
+      - /dist/dav-settings-admin-example-content.css
+      - /dist/dav-settings-admin-example-content.mjs
+      - /dist/dav-settings-personal-availability.css
+      - /dist/dav-settings-personal-availability.mjs
+      - /dist/davProperties-plSxqCdM.chunk.mjs
+      - /dist/de-AT-C7F1Hrr8.chunk.mjs
+      - /dist/de-HKyPHWFG.chunk.mjs
+      - /dist/emoji-CtElq4la.chunk.mjs
+      - /dist/encryption-encryption-settings_admin-FcStFC2D.chunk.css
+      - /dist/encryption-encryption.css
+      - /dist/encryption-encryption.mjs
+      - /dist/encryption-settings_admin.css
+      - /dist/encryption-settings_admin.mjs
+      - /dist/encryption-settings_personal.css
+      - /dist/encryption-settings_personal.mjs
+      - /dist/externalStorageUtils-DIRtOZUt.chunk.mjs
+      - /dist/federatedfilesharing-federatedfilesharing-init-files-DrBRJAfw.chunk.css
+      - /dist/federatedfilesharing-federatedfilesharing-settings-admin-Dw_2c4Rw.chunk.css
+      - /dist/federatedfilesharing-federatedfilesharing-settings-personal-BsPZUjAT.chunk.css
+      - /dist/federatedfilesharing-init-files.css
+      - /dist/federatedfilesharing-init-files.mjs
+      - /dist/federatedfilesharing-settings-admin.css
+      - /dist/federatedfilesharing-settings-admin.mjs
+      - /dist/federatedfilesharing-settings-personal.css
+      - /dist/federatedfilesharing-settings-personal.mjs
+      - /dist/federation-federation-settings-admin-BS5o4xuy.chunk.css
+      - /dist/federation-settings-admin.css
+      - /dist/federation-settings-admin.mjs
+      - /dist/fi-B2emZ67w.chunk.mjs
+      - /dist/files-init.js
+      - /dist/files-main.js
+      - /dist/files-reference-files.js
+      - /dist/files-search.js
+      - /dist/files-settings-admin.js
+      - /dist/files-settings-personal.js
+      - /dist/files-sidebar.js
+      - /dist/files_external-auth_rsa.css
+      - /dist/files_external-auth_rsa.mjs
+      - /dist/files_external-files_external-init-BKogpXqd.chunk.css
+      - /dist/files_external-files_external-settings-5OoZV9Dg.chunk.css
+      - /dist/files_external-init.css
+      - /dist/files_external-init.mjs
+      - /dist/files_external-init_settings.css
+      - /dist/files_external-init_settings.mjs
+      - /dist/files_external-settings.css
+      - /dist/files_external-settings.mjs
+      - /dist/files_reminders-files_reminders-init-CjUvwokK.chunk.css
+      - /dist/files_reminders-init.css
+      - /dist/files_reminders-init.mjs
+      - /dist/files_sharing-additionalScripts.js
+      - /dist/files_sharing-collaboration.js
+      - /dist/files_sharing-files_sharing_tab.js
+      - /dist/files_sharing-init-public.js
+      - /dist/files_sharing-init.js
+      - /dist/files_sharing-main.js
+      - /dist/files_sharing-personal-settings.js
+      - /dist/files_sharing-public-nickname-handler.js
+      - /dist/files_trashbin-files_trashbin-init-nOmQ7X71.chunk.css
+      - /dist/files_trashbin-init.css
+      - /dist/files_trashbin-init.mjs
+      - /dist/files_versions-FilesVersionsSidebarTab-CHVM526v.chunk.css
+      - /dist/files_versions-sidebar-tab.css
+      - /dist/files_versions-sidebar-tab.mjs
+      - /dist/files_versions-workflow.css
+      - /dist/files_versions-workflow.mjs
+      - /dist/folder-CLz4wm0i.chunk.mjs
+      - /dist/formatRelative-CVkOiMrQ.chunk.mjs
+      - /dist/icons.css
+      - /dist/index-6scSNYv9.chunk.mjs
+      - /dist/index-BEhHNbsL.chunk.mjs
+      - /dist/index-B_1FRgOH.chunk.mjs
+      - /dist/index-CGQa_R1J.chunk.mjs
+      - /dist/index-CPFzpS3c.chunk.mjs
+      - /dist/index-D6KIE9f7.chunk.mjs
+      - /dist/index-DQm1ZrF3.chunk.mjs
+      - /dist/index-DW6lYbXL.chunk.mjs
+      - /dist/index-Df446yce.chunk.mjs
+      - /dist/index-pMzCi5JU.chunk.mjs
+      - /dist/logger-Bo-FtYPw.chunk.mjs
+      - /dist/logger-C-c5cAbg.chunk.mjs
+      - /dist/logger-HqB93MOL.chunk.mjs
+      - /dist/logger-lZXfESzw.chunk.mjs
+      - /dist/mdi-Bdkdgs7P.chunk.mjs
+      - /dist/modulepreload-polyfill-BxzAKjcf.chunk.mjs
+      - /dist/oauth2-oauth2-settings-admin-DTgnSLC8.chunk.css
+      - /dist/oauth2-settings-admin.css
+      - /dist/oauth2-settings-admin.mjs
+      - /dist/preview-service-worker.js
+      - /dist/profile-ProfilePickerReferenceWidget-CasVLl6Q.chunk.css
+      - /dist/profile-ProfilesCustomPicker-BjB4VQV0.chunk.css
+      - /dist/profile-main.css
+      - /dist/profile-main.mjs
+      - /dist/profile-profile-main-dL-Sx77M.chunk.css
+      - /dist/profile-reference.css
+      - /dist/profile-reference.mjs
+      - /dist/public-B0m0aQ3p.chunk.mjs
+      - /dist/refreshStyles-CNskEHd2.chunk.mjs
+      - /dist/settings-declarative-settings-forms.js
+      - /dist/settings-main.js
+      - /dist/settings-vue-settings-admin-ai.js
+      - /dist/settings-vue-settings-admin-basic-settings.js
+      - /dist/settings-vue-settings-admin-delegation.js
+      - /dist/settings-vue-settings-admin-mail.js
+      - /dist/settings-vue-settings-admin-overview.js
+      - /dist/settings-vue-settings-admin-security.js
+      - /dist/settings-vue-settings-admin-settings-presets.js
+      - /dist/settings-vue-settings-admin-sharing.js
+      - /dist/settings-vue-settings-language-locale.js
+      - /dist/settings-vue-settings-nextcloud-pdf.js
+      - /dist/settings-vue-settings-personal-password.js
+      - /dist/settings-vue-settings-personal-security.js
+      - /dist/settings-vue-settings-personal-webauthn.js
+      - /dist/settings-vue-settings-profile-contact.js
+      - /dist/settings-vue-settings-users-management.js
+      - /dist/sharebymail-admin-settings.css
+      - /dist/sharebymail-admin-settings.mjs
+      - /dist/systemtags-SystemTagPicker-Cuy1CuD9.chunk.css
+      - /dist/systemtags-admin.css
+      - /dist/systemtags-admin.mjs
+      - /dist/systemtags-init.css
+      - /dist/systemtags-init.mjs
+      - /dist/systemtags-systemtags-admin-UHcQcEbP.chunk.css
+      - /dist/systemtags-systemtags-init-FrSf488V.chunk.css
+      - /dist/theming-settings-admin.css
+      - /dist/theming-settings-admin.mjs
+      - /dist/theming-settings-personal.css
+      - /dist/theming-settings-personal.mjs
+      - /dist/theming-theming-settings-admin-B-lUvcqL.chunk.css
+      - /dist/theming-theming-settings-personal-Bc1O8Uyr.chunk.css
+      - /dist/theming-theming.css
+      - /dist/theming-theming.mjs
+      - /dist/twofactor_backupcodes-settings-personal.css
+      - /dist/twofactor_backupcodes-settings-personal.mjs
+      - /dist/twofactor_backupcodes-twofactor_backupcodes-settings-personal-Dny2IOsk.chunk.css
+      - /dist/types-BiU_xJsS.chunk.mjs
+      - /dist/types-Cxo9M0_p.chunk.mjs
+      - /dist/updatenotification-init.js
+      - /dist/updatenotification-update-notification-legacy.js
+      - /dist/updatenotification-updatenotification.js
+      - /dist/updatenotification-view-changelog-page.js
+      - /dist/user_ldap-renewPassword.css
+      - /dist/user_ldap-renewPassword.mjs
+      - /dist/user_ldap-settings-admin.css
+      - /dist/user_ldap-settings-admin.mjs
+      - /dist/user_ldap-user_ldap-renewPassword-DqEygtci.chunk.css
+      - /dist/user_ldap-user_ldap-settings-admin-BNfx555O.chunk.css
+      - /dist/user_status-SetStatusModal-FTEE4Jmr.chunk.css
+      - /dist/user_status-menu.css
+      - /dist/user_status-menu.mjs
+      - /dist/user_status-user_status-menu-B4wNOa65.chunk.css
+      - /dist/weather_status-weather-status.css
+      - /dist/weather_status-weather-status.mjs
+      - /dist/weather_status-weather_status-weather-status-BvGSHRkU.chunk.css
+      - /dist/workflowengine-workflowengine.js
+      - /dist/zh-TW-rA_t1NSx.chunk.mjs
+    request:
+      query:
+        v: { maxLength: 128 }
+        version: { maxLength: 128 }
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /apps/theming/theme/default.css
+      - /index.php/apps/theming/theme/default.css
+      - /apps/theming/theme/light.css
+      - /index.php/apps/theming/theme/light.css
+      - /apps/theming/theme/dark.css
+      - /index.php/apps/theming/theme/dark.css
+      - /apps/theming/theme/dark-highcontrast.css
+      - /index.php/apps/theming/theme/dark-highcontrast.css
+      - /apps/theming/theme/light-highcontrast.css
+      - /index.php/apps/theming/theme/light-highcontrast.css
+      - /apps/theming/theme/reduced-motion.css
+      - /index.php/apps/theming/theme/reduced-motion.css
+      - /apps/theming/theme/opendyslexic.css
+      - /index.php/apps/theming/theme/opendyslexic.css
+    request:
+      query:
+        plain: { maxLength: 8 }
+        v: { maxLength: 128 }
+        withCustomCss: { maxLength: 8 }
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /apps/theming/image/logo
+      - /index.php/apps/theming/image/logo
+      - /apps/theming/image/background
+      - /index.php/apps/theming/image/background
+      - /apps/theming/image/logoheader
+      - /index.php/apps/theming/image/logoheader
+      - /apps/theming/image/favicon
+      - /index.php/apps/theming/image/favicon
+      - /apps/theming/favicon/core
+      - /index.php/apps/theming/favicon/core
+      - /apps/theming/icon/core
+      - /index.php/apps/theming/icon/core
+      - /apps/theming/manifest/core
+      - /index.php/apps/theming/manifest/core
+    request:
+      query:
+        useSvg: { maxLength: 8 }
+        v: { maxLength: 128 }
+  - access: auth_flow
+    methods: [POST]
+    exact:
+      - /login
+      - /index.php/login
+    rateLimit: true
+    request:
+      contentTypes: [application/x-www-form-urlencoded]
+      maxBodyBytes: 8192
+      denyHeaders: [OCS-APIRequest]
+      form:
+        required: [user, password, requesttoken]
+        fields:
+          user: { maxLength: 255 }
+          password: { maxLength: 2048 }
+          rememberme: { maxLength: 8 }
+          redirect_url: { maxLength: 2048 }
+          timezone: { maxLength: 128 }
+          timezone_offset: { maxLength: 16 }
+          requesttoken: { maxLength: 1024 }
+          direct: { maxLength: 1 }
+  - access: auth_flow
+    methods: [GET]
+    exact:
+      - /login/selectchallenge
+      - /index.php/login/selectchallenge
+      - /login/challenge/totp
+      - /index.php/login/challenge/totp
+      - /login/challenge/backup_codes
+      - /index.php/login/challenge/backup_codes
+    rateLimit: true
+    request:
+      query:
+        redirect_url: { maxLength: 2048 }
+  - access: auth_flow
+    methods: [POST]
+    exact:
+      - /login/challenge/totp
+      - /index.php/login/challenge/totp
+      - /login/challenge/backup_codes
+      - /index.php/login/challenge/backup_codes
+    rateLimit: true
+    request:
+      contentTypes: [application/x-www-form-urlencoded]
+      maxBodyBytes: 2048
+      denyHeaders: [OCS-APIRequest]
+      form:
+        required: [challenge]
+        fields:
+          challenge: { maxLength: 128 }
+          requesttoken: { maxLength: 1024 }
+      query:
+        redirect_url: { maxLength: 2048 }
+  - access: auth_flow
+    methods: [POST]
+    exact:
+      - /login/v2
+      - /index.php/login/v2
+    rateLimit: true
+  - access: auth_flow
+    methods: [POST]
+    exact:
+      - /login/v2/poll
+      - /index.php/login/v2/poll
+    rateLimit: true
+    request:
+      contentTypes: [application/x-www-form-urlencoded]
+      maxBodyBytes: 512
+      denyHeaders: [OCS-APIRequest]
+      form:
+        required: [token]
+        fields:
+          token: { maxLength: 128 }
+  - access: auth_flow
+    methods: [GET]
+    prefix: [/login/v2/flow/, /index.php/login/v2/flow/]
+    tokenSuffixLength: 128
+    rateLimit: true
+    request:
+      query:
+        user: { maxLength: 255 }
+        direct: { maxLength: 1 }
+  - access: auth_flow
+    methods: [GET]
+    exact:
+      - /login/v2/flow
+      - /index.php/login/v2/flow
+    rateLimit: true
+    request:
+      query:
+        user: { maxLength: 255 }
+        direct: { maxLength: 1 }
+  - access: auth_flow
+    methods: [GET]
+    exact: [/login/v2/grant, /index.php/login/v2/grant]
+    rateLimit: true
+    request:
+      query:
+        stateToken: { maxLength: 64 }
+        user: { maxLength: 255 }
+        direct: { maxLength: 1 }
+  - access: auth_flow
+    methods: [POST]
+    exact:
+      - /login/v2/apptoken
+      - /index.php/login/v2/apptoken
+    rateLimit: true
+    request:
+      contentTypes: [application/x-www-form-urlencoded]
+      maxBodyBytes: 8192
+      denyHeaders: [OCS-APIRequest]
+      form:
+        required: [user, password, stateToken, requesttoken]
+        fields:
+          user: { maxLength: 255 }
+          password: { maxLength: 2048 }
+          stateToken: { maxLength: 64 }
+          requesttoken: { maxLength: 1024 }
+          direct: { maxLength: 1 }
+  - access: public
+    methods: [GET, HEAD]
+    exact:
+      - /.well-known/caldav
+      - /.well-known/carddav
+credentials:
+  - id: basic-app-password
+    type: basic
+    validation: { method: GET, path: /ocs/v2.php/cloud/user, jsonPath: ocs.data.id, ocs: true }
+  - id: browser-session
+    type: cookie-pair
+    name: ocfixtureinstance
+    companionName: oc_sessionPassphrase
+    validation: { method: GET, path: /ocs/v2.php/cloud/user, jsonPath: ocs.data.id, ocs: true }
+retentionDays: 1
+validationTimeoutMs: 5000

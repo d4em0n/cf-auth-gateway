@@ -6,11 +6,9 @@ import { loadProfile } from '../../scripts/load-profile.js';
 import { runtimeGateway } from './harness.js';
 
 const key = 'fixture-edge-key-not-a-real-secret-01234567';
-const password = 'fixture-basic-password-not-a-real-secret-01234567';
 const profile = await loadProfile(new URL('../../profiles/private-header.yaml', import.meta.url));
-const basicProfile = await loadProfile(
-  new URL('../../profiles/private-basic.yaml', import.meta.url),
-);
+import { mintGateToken, GATE_COOKIE } from '../../src/edge-auth.js';
+const signing = 'fixture-browser-signing-secret-0123456789';
 const origin = `
 export default {async fetch(request){
   if(request.headers.has('X-CF-Gateway-Key')) return new Response('leaked gate secret',{status:500});
@@ -76,26 +74,55 @@ test('actual workerd outer header protects all paths and preserves app authoriza
   await once(socket, 'close');
 });
 
-test('actual workerd Basic challenge strips Authorization and preserves cookie', async (t) => {
+test('actual workerd browser gate: local page, one-time ticket, replay race, safe redirect and cookie stripping', async (t) => {
   const runtime = await runtimeGateway(origin, {
-    profile: basicProfile,
-    bindings: { EDGE_GATEWAY_USERNAME: 'fixture', EDGE_GATEWAY_PASSWORD: password },
+    profile,
+    bindings: { BROWSER_GATE_SECRET: signing, EDGE_GATEWAY_KEY: key },
   });
   t.after(() => runtime.dispose());
-  const url = 'https://private.example.com/';
-  const headers = { 'CF-Connecting-IP': '192.0.2.2' };
-  const denied = await runtime.dispatchFetch(url, { headers });
-  assert.equal(denied.status, 401);
-  assert.match(denied.headers.get('WWW-Authenticate'), /^Basic /);
-  await denied.arrayBuffer();
-  const approved = await runtime.dispatchFetch(url, {
-    headers: {
-      ...headers,
-      Authorization: 'Basic ' + btoa('fixture:' + password),
-      Cookie: 'token=app-session',
-    },
+  const base = 'https://private.example.com';
+  const send = (path, init = {}) =>
+    runtime.dispatchFetch(base + path, {
+      ...init,
+      headers: { 'CF-Connecting-IP': '192.0.2.2', ...init.headers },
+      redirect: 'manual',
+    });
+  const landing = await send('/login?test=fixture', { headers: { Accept: 'text/html' } });
+  assert.equal(landing.status, 303);
+  assert.equal(landing.headers.get('Location'), '/__gate?next=%2Flogin%3Ftest%3Dfixture');
+  const page = await send(landing.headers.get('Location'));
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /one-time access ticket/);
+  assert.match(page.headers.get('Content-Security-Policy'), /default-src 'none'/);
+  const ticket = await mintGateToken(profile, signing, 'ticket', 300);
+  const post = (ticket, next = '//evil.example/') =>
+    send('/__gate', {
+      method: 'POST',
+      headers: { Origin: base, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ ticket, next }),
+    });
+  const race = await Promise.all([post(ticket), post(ticket)]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [303, 401]);
+  const valid = race.find((r) => r.status === 303);
+  assert.equal(valid.headers.get('Location'), '/');
+  const cookie = valid.headers.get('Set-Cookie');
+  assert.match(cookie, /; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400$/);
+  const session = cookie.split(';')[0];
+  assert.ok(session.startsWith(GATE_COOKIE + '='));
+  const app = await send('/api/private', {
+    headers: { Cookie: session + '; application=hello', Authorization: 'Bearer app-token' },
   });
-  const seen = await approved.json();
-  assert.equal(seen.authorization, undefined);
-  assert.equal(seen.cookie, 'token=app-session');
+  const seen = await app.json();
+  assert.equal(seen.cookie, 'application=hello');
+  assert.equal(seen.authorization, 'Bearer app-token');
+  const cross = await send('/__gate', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://evil.example',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ ticket: await mintGateToken(profile, signing, 'ticket', 300) }),
+  });
+  assert.equal(cross.status, 400);
+  assert.equal((await post(session.split('=')[1])).status, 401);
 });

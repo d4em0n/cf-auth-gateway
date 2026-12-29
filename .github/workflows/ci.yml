@@ -30,6 +30,14 @@ jobs:
         run: npm test
       - name: Workers runtime integration tests
         run: npm run test:runtime
+      - name: Browser one-time gate integration
+        run: |
+          if command -v google-chrome >/dev/null; then
+            CHROMIUM_BIN="$(command -v google-chrome)" node test/browser-gate.js
+          else
+            npx playwright install --with-deps chromium
+            node test/browser-gate.js
+          fi
       - name: Wrangler dry-run build
         run: npm run build
       - name: Generate declarative exposure report

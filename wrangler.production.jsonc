@@ -3,6 +3,8 @@
   "main": ".generated/worker.js",
   "compatibility_date": "2026-07-01",
   "workers_dev": false,
+  "durable_objects": { "bindings": [{ "name": "GATE_TICKETS", "class_name": "GateTickets" }] },
+  "migrations": [{ "tag": "gate-tickets-v1", "new_sqlite_classes": ["GateTickets"] }],
   "preview_urls": false,
   "build": {
     "command": "node scripts/prepare-worker.js profiles/librechat-v0.8.9.yaml",

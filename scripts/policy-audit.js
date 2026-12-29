@@ -13,6 +13,9 @@ function matchers(route) {
       kind: 'prefix',
       path,
       caseInsensitive: false,
+      ...(route.tokenSuffixLength !== undefined
+        ? { tokenSuffixLength: route.tokenSuffixLength }
+        : {}),
     })),
   ];
 }
@@ -35,7 +38,7 @@ function intersects(a, b) {
 export function auditPolicy(profile) {
   const entries = [];
   const findings = [];
-  if (profile.edgeAuth?.mode === 'private')
+  if (profile.edgeAuth && !profile.edgeAuth.native)
     findings.push({
       code: 'PRIVATE_EDGE_ONLY',
       message: 'No app-aware route/contracts after edge authentication',
@@ -49,6 +52,9 @@ export function auditPolicy(profile) {
           ...matcher,
           access: route.access,
           rateLimited: route.rateLimit === true,
+          nativeCredential: route.nativeCredential ?? null,
+          anonymousReachable:
+            !profile.edgeAuth || (profile.edgeAuth.native === true && route.native === true),
           requestContract:
             profile.schemaVersion === 2 ? effectiveRequestContract(route.request) : null,
         });
@@ -83,9 +89,7 @@ export function auditPolicy(profile) {
     profile: profile.id,
     hostname: profile.hostname,
     schemaVersion: profile.schemaVersion,
-    edgeAuth: profile.edgeAuth
-      ? { type: profile.edgeAuth.type, mode: profile.edgeAuth.mode ?? 'layered' }
-      : null,
+    edgeAuth: profile.edgeAuth ? structuredClone(profile.edgeAuth) : null,
     epoch: profile.epoch,
     counts: {
       exactMethodEntries: entries.filter((e) => e.kind === 'exact').length,

@@ -10,7 +10,16 @@ function createValidationHeaders(credential, profile, environment) {
   });
 
   const via = credential.scheme.validation.via ?? credential.scheme;
+  if (credential.scheme.validation.ocs) headers.set('OCS-APIRequest', 'true');
   switch (via.type) {
+    case 'basic':
+      headers.set('Authorization', `Basic ${credential.value}`);
+      break;
+    case 'cookie-pair': {
+      const [primary, companion] = JSON.parse(credential.value);
+      headers.set('Cookie', `${via.name}=${primary}; ${via.companionName}=${companion}`);
+      break;
+    }
     case 'bearer':
       headers.set('Authorization', `Bearer ${credential.value}`);
       break;
@@ -106,7 +115,9 @@ export async function validateCredential(credential, profile, environment, origi
 
   let response;
   try {
-    response = await fetchUpstream(new URL(contract.path, origin).toString(), {
+    const url = new URL(contract.path, origin);
+    if (contract.ocs) url.searchParams.set('format', 'json');
+    response = await fetchUpstream(url.toString(), {
       method: contract.method,
       headers: createValidationHeaders(credential, profile, environment),
       redirect: 'manual',
@@ -132,6 +143,11 @@ export async function validateCredential(credential, profile, environment, origi
     }
 
     const payload = await readBoundedJson(response);
+    if (
+      contract.ocs &&
+      (payload?.ocs?.meta?.status !== 'ok' || payload?.ocs?.meta?.statuscode !== 200)
+    )
+      return 'invalid';
     return readIdentity(payload, contract.jsonPath) === null ? 'invalid' : 'valid';
   } catch {
     return 'unavailable';

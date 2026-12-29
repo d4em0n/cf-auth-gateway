@@ -1,0 +1,60 @@
+# Nextcloud Server 35.0.4; root installation, native password login and login flow v2.
+# Browser sessions are admitted independently by the edge; native clients use Basic app passwords.
+schemaVersion: 2
+id: nextcloud-v3504
+hostname: cloud.example.com
+epoch: 2
+edgeAuth:
+  browser: true
+  header: true
+  native: true
+credentialPolicy:
+  denyHeaders: [X-Remote-User, Remote-User, X-Forwarded-User]
+routes:
+  - access: public
+    native: true
+    methods: [GET, HEAD]
+    exact: [/status.php]
+  - access: auth_flow
+    native: true
+    methods: [POST]
+    exact:
+      - /login/v2
+      - /index.php/login/v2
+    rateLimit: true
+  - access: auth_flow
+    native: true
+    methods: [POST]
+    exact:
+      - /login/v2/poll
+      - /index.php/login/v2/poll
+    rateLimit: true
+    request:
+      contentTypes: [application/x-www-form-urlencoded]
+      maxBodyBytes: 512
+      denyHeaders: [OCS-APIRequest]
+      form:
+        required: [token]
+        fields:
+          token: { maxLength: 128 }
+  - access: public
+    native: true
+    methods: [GET, HEAD]
+    exact:
+      - /.well-known/caldav
+      - /.well-known/carddav
+  # QR tokens are single-use at the origin and must NOT be sent to the OCS identity validator.
+  - access: auth_flow
+    native: true
+    nativeCredential: basic-app-password
+    methods: [GET]
+    exact: [/ocs/v2.php/core/getapppassword-onetime]
+    rateLimit: true
+    request:
+      requiredHeaders: { OCS-APIRequest: 'true' }
+credentials:
+  - id: basic-app-password
+    type: basic
+    validation: { method: GET, path: /ocs/v2.php/cloud/user, jsonPath: ocs.data.id, ocs: true }
+retentionDays: 1
+validationTimeoutMs: 5000

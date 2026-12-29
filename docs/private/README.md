@@ -1,61 +1,64 @@
-# Independent private edge gate
+# Three admission modes
 
-The optional schema-v2 `edgeAuth` setting rejects requests at Cloudflare before any application parser, credential validator, public route or WebSocket upgrade reaches the origin. It is distinct from the existing origin-only secret, and the client credential is stripped before proxying. This does not replace application authentication or authorization.
-
-## Recommended: Conduit and Open WebUI
-
-Copy the existing Open WebUI profile; add one field:
+The Worker is not the identity provider. The application's own authentication and authorization remain enabled. Copy a modern YAML profile and choose the admission modes explicitly:
 
 ```yaml
 edgeAuth:
-  type: header
+  browser: true
+  header: true
+  native: false
+  sessionSeconds: 86400 # optional, default one day
 ```
 
-The default mode is `layered`: the outer key is required for every request and existing app-aware policies (including strict login JSON contracts) remain enabled. Generate a unique random URL-safe key, at least 32 characters (e.g. `openssl rand -hex 32`). Store it as the Worker secret `EDGE_GATEWAY_KEY` using `wrangler secret put EDGE_GATEWAY_KEY` with the intended staging configuration. Do not put the value in Git, Wrangler vars, URLs, logs, or the origin secret field.
+Missing mode flags mean false. At least one must be true. Browser and header admission are application-independent; their valid credentials permit transparent forwarding, so their clients do not require app-specific asset lists, login schemas or token validation. The fixed HTTPS origin, method/upgrade checks, independent origin secret and private cache policy still apply. Native compatibility is a deliberately weaker boundary: if enabled, the explicitly marked exact native discovery/auth routes and fixed first-use credential validator may receive untrusted traffic. Invalid provided outer credentials **never** fall back to native mode.
 
-In [Conduit](https://conduit.mobile/docs/open-webui/#advanced-settings), enter the normal HTTPS URL, then add a Custom Header in Advanced Settings:
+| Profile                | Browser | Header | Native compatibility         |
+| ---------------------- | ------- | ------ | ---------------------------- |
+| Open WebUI / Conduit   | yes     | yes    | off by default               |
+| Immich                 | yes     | yes    | off by default               |
+| Jellyfin               | yes     | yes    | on (native API clients)      |
+| Nextcloud              | yes     | yes    | on (native DAV and login v2) |
+| LibreChat              | yes     | yes    | off by default               |
+| Generic private-header | yes     | yes    | off                          |
+
+Disable native compatibility to keep all unauthenticated requests away from the origin. Enable it only where necessary, preferably on a separately protected service hostname if different policies are needed. Do not use client User-Agent or Fetch Metadata as proof of authorization.
+
+## Browser: one-time `/__gate` link
+
+1. Generate a dedicated signing secret (32–256 URL-safe characters, random, not the header or origin or recognition HMAC key). Set it as Wrangler secret `BROWSER_GATE_SECRET`. Retain the same secret securely for issuing tickets.
+2. Include the `GATE_TICKETS` Durable Object binding and migration from the provided Wrangler configuration. It is used to atomically consume each ticket once, across Cloudflare locations; KV is not appropriate for this. The class is not a public endpoint.
+3. Generate a five-minute access link using the same profile (hostname and epoch must match the deployed build). In an interactive shell, supply the secret from secure local storage; do not put it in the command line, Git or shell history.
+
+```bash
+read -rs BROWSER_GATE_SECRET
+export BROWSER_GATE_SECRET
+GATEWAY_HOSTNAME=chat.example.com node scripts/gate-ticket.js profiles/open-webui-v0.14.3.yaml
+unset BROWSER_GATE_SECRET
+```
+
+Open the output link `https://chat.example.com/__gate#__gate=...`. The fragment is not sent over HTTP; the Worker-hosted page clears it and submits the ticket in a bounded same-origin POST, atomically redeems it, sets a signed host-only `__Host-cf-gateway` cookie (Secure, HttpOnly, SameSite=Lax, Path=/), and redirects to a clean same-origin URL. It does **not** forward the ticket, gate cookie or gate page to the app. URL query credentials are rejected. Protect the short-lived link as a credential and avoid sharing it with URL scanners; a holder can redeem it first. For a browser handoff from a native app, paste the ticket portion into the gate page in the same browser session; it returns to the original app path.
+
+Sessions are signed, scoped to profile ID/hostname/epoch and expire after the configured lifetime (60 seconds–30 days). Change the epoch or rotate the signing secret to invalidate all prior sessions/tickets; individual browser-session revocation is not implemented. No gateway password is sent to or stored by the origin. Do not configure unrelated apps on the same browser origin.
+
+## Native client with custom headers
+
+Set a distinct random `EDGE_GATEWAY_KEY` as a Worker secret. Configure the client with the normal HTTPS URL and the custom request header:
 
 - Name: `X-CF-Gateway-Key`
-- Value: your private gateway key
+- Value: your gateway key
 
-Sign in to Open WebUI as usual. Header mode preserves native `Authorization` and cookies. Conduit's [current server URL validation](https://github.com/cogwheel0/conduit/blob/af163e46c9054422acf1e62429041f3b89afd146/packages/conduit_services/lib/src/servers_service.dart#L1400-L1426) rejects user-info URLs. Its documented custom headers are securely stored and can be sent with configured API/WebSocket requests. Actual physical-device compatibility and browser-based SSO handoffs need staging; don't assume browser handoff transports custom headers.
+[Conduit](https://conduit.mobile/docs/open-webui/#advanced-settings) and [Immich](https://github.com/immich-app/immich/discussions/27047) support custom headers. [Streamyfin](https://github.com/streamyfin/streamyfin/releases) added them in v0.55. Use a non-Authorization header because native Bearer/Basic authentication must remain unchanged. The header is checked on every request and removed before forwarding; no gateway Basic Auth mode remains. Rotate the header key to revoke it. Actual iOS/Android backgrounds, third-party media players and SSO browser handoffs require client-specific staging. Immich still documents experimental networking limitations.
 
-## Private-only mode for other services
+## Native client without custom headers
 
-Use one of the generic profiles `profiles/private-header.yaml` or `profiles/private-basic.yaml`, copy/set hostname and build the appropriate Worker. These intentionally specify empty app routes and credentials. In this mode the outer gate is the admission policy, then authenticated traffic is proxied to the application's own auth/authorization; the app-aware parser and credential-recognition layer do not run. The other baseline gateway checks (HTTPS, fixed hostname/origin, method-override and upgrade sanity, origin-secret injection, no shared caching) remain. This is appropriate when the client can carry the outer credential on every request and app-aware rules are unavailable or unnecessary. It does not guarantee protection against vulnerabilities reachable by an authorized client.
+Set `native: true` explicitly. Only routes with `native: true` are eligible before app authentication. Exact method/path, strict request contract, and rate limits apply; public assets and browser login HTML are not part of the anonymous allowlist. The native header/Basic/Bearer/query transport is validated against the fixed application-owned identity endpoint on first use, and scoped HMAC fingerprints are recognized in KV. Origin authentication is still authoritative. This is not a pre-enrolled-only credential registry: invalid syntactically valid app credentials can reach that fixed validator, and previously recognized revoked credentials can reach the origin. No automatic fallback when the outer credential is wrong.
 
-```yaml
-edgeAuth:
-  type: header
-  mode: private
-routes: []
-credentials: []
-```
+For Nextcloud, the stock clients use Login Flow v2. Status, initiation and poll are bounded compatibility endpoints; opening the generated browser login URL instead lands at the local gateway page before Nextcloud's HTML/session login is reachable. The default Nextcloud 35 QR exchanges a one-time token for another app password. The profile includes the exact native exchange route with a required syntactically valid Basic credential and rate limiter, so the one-time token is not prematurely consumed by identity validation. This is a native auth flow, not an edge-preauthorized enrollment broker. Stock phone QR UI still requires validation. See [Nextcloud](../nextcloud/README.md).
 
-The build rejects nonempty application rules in private-only mode to avoid silently discarding an existing policy. The exposure audit reports private-only mode and all policy changes.
+## Operations
 
-## Basic authentication option
-
-```yaml
-edgeAuth:
-  type: basic
-  mode: private
-```
-
-Set `EDGE_GATEWAY_USERNAME` (ASCII letters/digits/dot/underscore/hyphen) and `EDGE_GATEWAY_PASSWORD` (a distinct randomly generated 32–256 character URL-safe secret) as secret bindings. Invalid or missing credentials receive a Basic challenge; successful requests have the Authorization header stripped. **Do not use this mode for API clients that require their own Authorization header**, such as Open WebUI Bearer-auth or Nextcloud WebDAV Basic app-password clients. Avoid URL-embedded passwords even on clients that support them.
-
-## Nextcloud clients
-
-Nextcloud Desktop [sets its own Basic Authorization header](https://github.com/nextcloud/desktop/blob/master/src/libsync/creds/httpcredentials.cpp) and Android's [custom header request](https://github.com/nextcloud/android/issues/5821) is still open. Independent header/Basic edge authentication is not established across official clients. Prefer the application-aware Nextcloud profile, private network/Tailscale, or Cloudflare-managed client-certificate authentication (mTLS) if your clients support it. Cloudflare's [client certificate documentation](https://developers.cloudflare.com/ssl/client-certificates/) covers edge enforcement. No mTLS Worker implementation or deployment is included here.
-
-## Operational safeguards
-
-- Use separate keys for each application/deployment. Never reuse origin/HMAC secrets.
-- Requires valid host/HTTPS and a valid configured secret. Missing/invalid configuration fails closed (503).
-- Invalid client credentials are subject to the existing AUTH_FLOW_LIMITER; duplicates and malformed credentials are rejected. Successful requests are not subject to the outer rejection limiter.
-- Header mode strips the reserved gate header; Basic mode strips only the validated Basic Authorization credential. Existing origin verification and no-cache behavior still apply. No key is stored in KV or logs by this feature.
-- Layered mode retains existing request contracts, credential validators and their own rate limits. Private mode needs no recognition KV for admission.
-- A stolen outer key grants access to the application's pre-auth surface; keep native authentication and patching. Never make an unauthenticated origin accessible independently of the Worker.
-- Test on staging with your actual clients; this is not a production rollout. Rotate/revoke by changing the Worker secret (all requests are checked anew).
-
-Run `npm run check`, `npm test`, `npm run test:runtime` and a Wrangler dry-run. The unit and workerd tests verify edge denial before origin, header stripping, preserved application credentials, original streaming bytes and WebSocket authorization.
+- For all modes, keep the origin HTTP server private or enforce the independent `X-CF-Auth-Gateway-Secret` on every ingress. Do not disable native authentication.
+- Use separate signing, header, origin and credential-fingerprint secrets. No plaintext client credentials go to KV. Do not log ticket-bearing POST bodies, headers, cookies or app token queries.
+- Authenticated callers can still reach vulnerable app code. Native-mode exposure is limited, not zero. Keep applications patched.
+- `npm run audit -- profiles/nextcloud-v35.0.4.yaml` reports the effective anonymous route declarations, native credential requirements and admission configuration. Legacy JSONs retain deliberate v1 compatibility; modern shipped service YAMLs no longer contain browser asset allowlists.
+- Staging only: test actual clients and origin bypass rejection before deployment. Browser ticket redemption uses one Durable Object per ticket, not per request; signed session checks incur no DO lookup for subsequent requests.

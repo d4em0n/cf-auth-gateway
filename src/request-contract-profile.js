@@ -43,7 +43,16 @@ export function effectiveRequestContract(contract = {}) {
 export function validateRequestContract(contract, label) {
   object(
     contract,
-    ['contentTypes', 'maxBodyBytes', 'json', 'denyHeaders', 'query', 'allowOpaqueBody'],
+    [
+      'contentTypes',
+      'maxBodyBytes',
+      'json',
+      'denyHeaders',
+      'query',
+      'allowOpaqueBody',
+      'form',
+      'requiredHeaders',
+    ],
     label,
   );
   if (contract.query !== undefined) {
@@ -76,6 +85,30 @@ export function validateRequestContract(contract, label) {
       throw new Error(`${label}.denyHeaders must contain at most 32 literal header names`);
     }
   }
+  if (contract.requiredHeaders !== undefined) {
+    object(
+      contract.requiredHeaders,
+      Object.keys(contract.requiredHeaders ?? {}),
+      `${label}.requiredHeaders`,
+    );
+    const names = Object.keys(contract.requiredHeaders);
+    if (
+      names.length > 16 ||
+      new Set(names.map((n) => n.toLowerCase())).size !== names.length ||
+      Object.entries(contract.requiredHeaders).some(
+        ([name, value]) =>
+          !/^[A-Za-z0-9-]{1,64}$/.test(name) ||
+          typeof value !== 'string' ||
+          !/^[A-Za-z0-9._~-]{1,128}$/.test(value) ||
+          [...DEFAULT_DENY_HEADERS, ...(contract.denyHeaders ?? [])].some(
+            (n) => n.toLowerCase() === name.toLowerCase(),
+          ),
+      )
+    )
+      throw new Error(
+        `${label}.requiredHeaders must contain unique bounded literal names and values not denied by policy`,
+      );
+  }
   if (contract.maxBodyBytes !== undefined) {
     if (
       !Number.isInteger(contract.maxBodyBytes) ||
@@ -101,6 +134,47 @@ export function validateRequestContract(contract, label) {
   ) {
     throw new Error(`${label} body validation requires maxBodyBytes`);
   }
+  if (contract.form !== undefined) {
+    object(contract.form, ['fields', 'required'], `${label}.form`);
+    const fields = contract.form.fields;
+    object(fields, Object.keys(fields ?? {}), `${label}.form.fields`);
+    const names = Object.keys(fields);
+    if (
+      names.length > 32 ||
+      names.some(
+        (name) =>
+          !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name) ||
+          ['constructor', 'prototype'].includes(name.toLowerCase()),
+      )
+    )
+      throw new Error(`${label}.form contains invalid field names`);
+    for (const [name, field] of Object.entries(fields)) {
+      object(field, ['maxLength'], `${label}.form.fields.${name}`);
+      if (
+        !Number.isInteger(field.maxLength) ||
+        field.maxLength < 0 ||
+        field.maxLength > MAX_BODY_BYTES
+      )
+        throw new Error(`${label}.form invalid maxLength`);
+    }
+    const required = contract.form.required ?? [];
+    if (
+      !Array.isArray(required) ||
+      new Set(required).size !== required.length ||
+      required.some((name) => !names.includes(name))
+    )
+      throw new Error(`${label}.form.required must name unique declared fields`);
+    if (
+      contract.json ||
+      contract.allowOpaqueBody ||
+      !(contract.maxBodyBytes > 0) ||
+      contract.contentTypes?.length !== 1 ||
+      contract.contentTypes[0] !== 'application/x-www-form-urlencoded'
+    )
+      throw new Error(`${label}.form requires only form content type and positive maxBodyBytes`);
+    if (names.some((name) => Object.hasOwn(contract.query ?? {}, name)))
+      throw new Error(`${label}.form and query fields must be disjoint`);
+  }
   if (contract.allowOpaqueBody !== undefined && typeof contract.allowOpaqueBody !== 'boolean')
     throw new Error(`${label}.allowOpaqueBody must be boolean`);
   if (
@@ -112,7 +186,8 @@ export function validateRequestContract(contract, label) {
     );
   if (
     contract.maxBodyBytes > 0 &&
-    (!contract.contentTypes || (!contract.json && contract.allowOpaqueBody !== true))
+    (!contract.contentTypes ||
+      (!contract.json && !contract.form && contract.allowOpaqueBody !== true))
   )
     throw new Error(
       `${label} positive body limit requires contentTypes and a JSON schema or explicit allowOpaqueBody`,

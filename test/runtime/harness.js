@@ -18,6 +18,7 @@ export async function bundle(source) {
 
 export async function runtimeGateway(originScript, options = {}) {
   const script = await bundle(`
+    export { GateTickets } from './src/edge-auth.js';
     import { createGateway } from './src/gateway.js';
     const handle = createGateway(${JSON.stringify(options.profile ?? profile)});
     export default {fetch: handle};
@@ -31,6 +32,7 @@ export async function runtimeGateway(originScript, options = {}) {
         script,
         compatibilityDate: '2026-07-01',
         kvNamespaces: ['RECOGNIZED'],
+        durableObjects: { GATE_TICKETS: 'GateTickets' },
         ratelimits: {
           AUTH_FLOW_LIMITER: { namespace_id: '1001', simple: { limit: 100, period: 60 } },
           UNKNOWN_LIMITER: {

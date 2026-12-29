@@ -5,8 +5,12 @@ import { validateProfile, matchRoute } from '../src/profile.js';
 import { extractCredential } from '../src/credentials.js';
 import { createGateway } from '../src/gateway.js';
 import { enforceRequestContract } from '../src/request-contract.js';
-const immich = await loadProfile(new URL('../profiles/immich-v4.0.1.yaml', import.meta.url));
-const jellyfin = await loadProfile(new URL('../profiles/jellyfin-v12.4.yaml', import.meta.url));
+const immich = await loadProfile(
+  new URL('./fixtures/legacy-profiles/immich-v4.0.1.yaml', import.meta.url),
+);
+const jellyfin = await loadProfile(
+  new URL('./fixtures/legacy-profiles/jellyfin-v12.4.yaml', import.meta.url),
+);
 const token = 'fixture-token123';
 const header = `MediaBrowser Client="Fixture%20Client", DeviceId="fixture-device", Device="Fixture", Version="12.4", Token="${token}"`;
 const make = (profile, path, init = {}) => new Request(`https://${profile.hostname}${path}`, init);

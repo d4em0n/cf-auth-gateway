@@ -5,7 +5,7 @@ import { checkRateLimit } from './rate-limit.js';
 import { wasRecognized } from './recognition.js';
 import { createFirstUseValidator } from './first-use.js';
 import { enforceRequestContract } from './request-contract.js';
-import { authorizeEdge } from './edge-auth.js';
+import { authorizeEdge, GATE_PATH, gateRedirect, handleBrowserGate } from './edge-auth.js';
 import { effectiveRequestContract } from './request-contract-profile.js';
 
 function deny(status, message) {
@@ -86,28 +86,50 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         return deny(400, 'WebSocket upgrades require GET');
       }
 
-      // Authenticate every request, including public and auth-flow routes and
-      // WebSocket upgrades, before any app parser, validator, or proxy call.
       if (profile.edgeAuth) {
-        const outer = await authorizeEdge(request, profile.edgeAuth, environment);
-        if (outer.status === 'unavailable') return deny(503, 'Edge authentication unavailable');
-        if (outer.status !== 'valid') {
-          const decision = await checkRateLimit(request, environment, profile, 'AUTH_FLOW_LIMITER');
-          const failure = rateLimitFailure(decision);
-          if (failure) return failure;
-          const response = deny(401, 'Gateway authentication required');
-          if (profile.edgeAuth.type === 'basic')
-            response.headers.set(
-              'WWW-Authenticate',
-              'Basic realm="Private gateway", charset="UTF-8"',
+        // Reserve the gateway namespace and never pass gate parameters to the app.
+        if (publicUrl.searchParams.has('__gate'))
+          return deny(400, 'Use /__gate with a fragment ticket');
+        if (publicUrl.pathname === GATE_PATH || publicUrl.pathname.startsWith(GATE_PATH + '/')) {
+          if (isWebSocket) return deny(400, 'Invalid gateway upgrade');
+          if (request.method === 'POST') {
+            const failure = rateLimitFailure(
+              await checkRateLimit(request, environment, profile, 'AUTH_FLOW_LIMITER'),
             );
-          return response;
+            if (failure) return failure;
+          }
+          return handleBrowserGate(request, profile, environment);
         }
-        request = outer.request;
-        // An explicit private-only policy trusts the independent gateway
-        // credential for admission; all app authorization remains at origin.
-        if (profile.edgeAuth.mode === 'private')
+        const outer = await authorizeEdge(request, profile, environment);
+        if (outer === 'unavailable') return deny(503, 'Edge authentication unavailable');
+        if (outer === 'valid') {
+          // Edge-authorized requests do not use application-specific parsers or validators.
           return proxyRequest(request, environment, origin, fetchUpstream);
+        }
+        if (outer === 'invalid') {
+          // An invalid supplied credential never downgrades to native compatibility.
+          const failure = rateLimitFailure(
+            await checkRateLimit(request, environment, profile, 'AUTH_FLOW_LIMITER'),
+          );
+          if (failure) return failure;
+          if (
+            profile.edgeAuth.browser &&
+            !request.headers.has('X-CF-Gateway-Key') &&
+            request.method === 'GET' &&
+            !isWebSocket &&
+            request.headers.get('Accept')?.includes('text/html')
+          )
+            return gateRedirect(request);
+          return deny(401, 'Invalid gateway credential');
+        }
+        if (
+          profile.edgeAuth.browser &&
+          request.method === 'GET' &&
+          !isWebSocket &&
+          request.headers.get('Accept')?.includes('text/html')
+        )
+          return gateRedirect(request);
+        if (!profile.edgeAuth.native) return deny(401, 'Gateway authentication required');
       }
 
       const strict = profile.credentialPolicy !== undefined;
@@ -115,10 +137,17 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
       if (extracted?.error) return deny(401, 'Invalid or conflicting credential');
 
       const route = matchRoute(profile, request);
-      const isPublicRoute = route.access === 'public' || route.access === 'auth_flow';
+      const isPublicRoute =
+        (route.access === 'public' || route.access === 'auth_flow') &&
+        (!profile.edgeAuth || route.native === true);
 
       // Public HTML/assets must not accidentally grant public WebSocket access.
       if (isPublicRoute && !isWebSocket) {
+        if (
+          route.nativeCredential &&
+          (extracted ?? extractCredential(request, profile))?.scheme?.id !== route.nativeCredential
+        )
+          return deny(401, 'Native flow credential required');
         const contract = contracts.get(route);
         if (contract) {
           const validation = await enforceRequestContract(request, contract);
@@ -139,8 +168,15 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
 
       const credential = strict ? extracted : extractCredential(request, profile);
 
-      if (!credential || credential.error) {
-        return deny(401, 'Authentication required');
+      if (
+        !credential ||
+        credential.error ||
+        (profile.edgeAuth && ['cookie', 'cookie-pair'].includes(credential.scheme.type))
+      ) {
+        const response = deny(401, 'Authentication required');
+        if (profile.credentials.some((scheme) => scheme.type === 'basic'))
+          response.headers.set('WWW-Authenticate', 'Basic realm="Application"');
+        return response;
       }
 
       const fingerprint = await fingerprintCredential(credential, profile, environment.HMAC_SECRET);

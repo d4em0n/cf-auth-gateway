@@ -1,5 +1,9 @@
 # Threat model
 
+## Modern admission boundary
+
+See [three admission modes](private/README.md). The sections below describe the historical app-aware compatibility policy and original regression evidence. Modern browser/header-authorized requests pass through without app-specific parsers; only explicitly enabled native routes can be reached before application authentication. Deploy with the new browser secret and ticket Durable Object binding.
+
 The gateway reduces unauthenticated exposure of a fixed application origin. It is an exposure filter, not an identity provider, second factor, JWT authority or authorization service.
 
 An attacker may choose methods, paths, query strings, bodies, cookies and ordinary headers. The trusted components are the selected declarative profile, Worker deployment/secrets, Cloudflare ingress, TLS and the backend's authentication/authorization. The origin must authenticate this gateway independently of its network source.

@@ -4,8 +4,9 @@ id: private-header
 hostname: private.example.com
 epoch: 1
 edgeAuth:
-  type: header
-  mode: private
+  browser: true
+  header: true
+  native: false
 routes: []
 credentials: []
 retentionDays: 1

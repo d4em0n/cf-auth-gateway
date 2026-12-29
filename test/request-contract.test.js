@@ -287,7 +287,10 @@ test('contract schema rejects unsupported features and incomplete or unbounded c
 
 test('LibreChat YAML migration preserves the legacy allowlist and authentication configuration', async () => {
   const legacy = await loadProfile(new URL('../profiles/librechat-v0.8.9.json', import.meta.url));
-  const yaml = await loadProfile(new URL('../profiles/librechat-v0.8.9.yaml', import.meta.url));
+  const yaml = await loadProfile(
+    new URL('./fixtures/legacy-profiles/librechat-v0.8.9.yaml', import.meta.url),
+  );
+  const modern = await loadProfile(new URL('../profiles/librechat-v0.8.9.yaml', import.meta.url));
   const flatten = (profile) =>
     profile.routes
       .flatMap((route) =>
@@ -301,14 +304,10 @@ test('LibreChat YAML migration preserves the legacy allowlist and authentication
       )
       .sort();
   assert.deepEqual(flatten(yaml), flatten(legacy));
-  for (const field of [
-    'id',
-    'hostname',
-    'epoch',
-    'credentials',
-    'retentionDays',
-    'validationTimeoutMs',
-  ]) {
+  assert.equal(modern.epoch, legacy.epoch + 1);
+  assert.deepEqual(modern.edgeAuth, { browser: true, header: true, native: false });
+  assert.ok(modern.routes.every((r) => r.native === true));
+  for (const field of ['id', 'hostname', 'credentials', 'retentionDays', 'validationTimeoutMs']) {
     assert.deepEqual(yaml[field], legacy[field]);
   }
 });

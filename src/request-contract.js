@@ -107,6 +107,28 @@ function validQuery(url, fields) {
   return true;
 }
 
+// PHP form parsers normalize keys (e.g. whitespace, dots and array brackets).
+// Accept literal field names only, no duplicate/encoded aliases or alternate separators.
+function validForm(body, schema) {
+  const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(body);
+  if (/[^\x21-\x7e]/.test(raw) || raw.includes(';')) return false;
+  const seen = new Set();
+  for (const entry of raw ? raw.split('&') : []) {
+    const index = entry.indexOf('=');
+    if (index < 1) return false;
+    const name = entry.slice(0, index);
+    if (!Object.hasOwn(schema.fields, name) || seen.has(name)) return false;
+    seen.add(name);
+    const value = decodeURIComponent(entry.slice(index + 1).replaceAll('+', ' '));
+    if (
+      value.length > schema.fields[name].maxLength ||
+      [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+    )
+      return false;
+  }
+  return (schema.required ?? []).every((name) => seen.has(name));
+}
+
 /** Read only contracted public bodies, with bounded memory and read time. */
 export async function enforceRequestContract(request, contract) {
   if (!validQuery(request.url, contract.query ?? {})) {
@@ -115,6 +137,9 @@ export async function enforceRequestContract(request, contract) {
   if ((contract.denyHeaders ?? []).some((name) => request.headers.has(name))) {
     return failure(400, 'Forbidden request header');
   }
+  for (const [name, value] of Object.entries(contract.requiredHeaders ?? {}))
+    if (request.headers.get(name) !== value)
+      return failure(400, 'Missing or invalid required request header');
   if (contract.contentTypes) {
     const type = request.headers.get('Content-Type') ?? '';
     const match = /^([^;\s]+)(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?\s*$/i.exec(type);
@@ -131,7 +156,7 @@ export async function enforceRequestContract(request, contract) {
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit))
     return failure(413, 'Request body too large or invalid length');
   // Asset requests with no stream need not allocate or start a timeout.
-  if (!request.body && !contract.json) return { request };
+  if (!request.body && !contract.json && !contract.form) return { request };
   const reader = request.body?.getReader();
   const bytes = new Uint8Array(limit);
   let length = 0;
@@ -169,6 +194,13 @@ export async function enforceRequestContract(request, contract) {
         return failure(400, 'Invalid JSON fields');
     } catch {
       return failure(400, 'Invalid JSON body');
+    }
+  }
+  if (contract.form) {
+    try {
+      if (!validForm(body, contract.form)) return failure(400, 'Invalid form fields');
+    } catch {
+      return failure(400, 'Invalid form body');
     }
   }
   // Reconstruct from the validated bytes, without a tee or JSON serialization.
