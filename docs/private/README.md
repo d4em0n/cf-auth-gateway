@@ -38,7 +38,11 @@ unset BROWSER_GATE_SECRET
 
 Open the output link `https://chat.example.com/__gate#__gate=...`. The fragment is not sent over HTTP; the Worker-hosted page clears it and submits the ticket in a bounded same-origin POST, atomically redeems it, sets a signed host-only `__Host-cf-gateway` cookie (Secure, HttpOnly, SameSite=Lax, Path=/), and redirects to a clean same-origin URL. It does **not** forward the ticket, gate cookie or gate page to the app. URL query credentials are rejected. Protect the short-lived link as a credential and avoid sharing it with URL scanners; a holder can redeem it first. For a browser handoff from a native app, paste the ticket portion into the gate page in the same browser session; it returns to the original app path.
 
-Sessions are signed, scoped to profile ID/hostname/epoch and expire after the configured lifetime (60 seconds–30 days). Change the epoch or rotate the signing secret to invalidate all prior sessions/tickets; individual browser-session revocation is not implemented. No gateway password is sent to or stored by the origin. Do not configure unrelated apps on the same browser origin.
+Sessions are signed and scoped to profile ID/hostname/epoch. By default they expire after one day; `sessionSeconds` accepts 60 seconds–30 days, or **0 for persistent access without a gateway expiry**. The Open WebUI profile opts into 0; other shipped profiles keep their existing lifetimes. Persistent sessions use a signed zero-expiry marker and a 400-day browser cookie, renewed on authenticated GET page navigation. A still-valid timed cookie migrates on such a visit; expired cookies require a new access link. Tickets remain short-lived and single-use in every mode.
+
+Browsers may cap cookie lifetimes, delete them sooner, or clear them when private browsing ends. Persistent mode cannot guarantee physical cookie storage forever. If the cookie is gone, generate a new access link. See [Chrome's cookie lifetime limit](https://developer.chrome.com/blog/cookie-max-age-expires). Open WebUI's own sign-in remains separate and may expire normally.
+
+Change the epoch or rotate the browser signing secret to invalidate all prior sessions/tickets; individual browser-session revocation is not implemented. Persistent sessions stay valid until such revocation and must be protected as long-lived credentials. Switching back to a timed policy rejects zero-expiry cookies. No gateway password is sent to or stored by the origin. Do not configure unrelated apps on the same browser origin.
 
 ## Native client with custom headers
 

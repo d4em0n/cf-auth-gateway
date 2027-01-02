@@ -7,7 +7,7 @@ import { runtimeGateway } from './harness.js';
 
 const key = 'fixture-edge-key-not-a-real-secret-01234567';
 const profile = await loadProfile(new URL('../../profiles/private-header.yaml', import.meta.url));
-import { mintGateToken, GATE_COOKIE } from '../../src/edge-auth.js';
+import { mintGateToken, GATE_COOKIE, PERSISTENT_COOKIE_SECONDS } from '../../src/edge-auth.js';
 const signing = 'fixture-browser-signing-secret-0123456789';
 const origin = `
 export default {async fetch(request){
@@ -125,4 +125,61 @@ test('actual workerd browser gate: local page, one-time ticket, replay race, saf
   });
   assert.equal(cross.status, 400);
   assert.equal((await post(session.split('=')[1])).status, 401);
+});
+
+test('actual workerd persistent sessions redeem once, migrate, renew, stream and upgrade WebSockets', async (t) => {
+  const persistent = { ...profile, edgeAuth: { ...profile.edgeAuth, sessionSeconds: 0 } };
+  const runtime = await runtimeGateway(origin, {
+    profile: persistent,
+    bindings: { BROWSER_GATE_SECRET: signing, EDGE_GATEWAY_KEY: key },
+  });
+  t.after(() => runtime.dispose());
+  const base = 'https://private.example.com';
+  const send = (path, init = {}) =>
+    runtime.dispatchFetch(base + path, {
+      ...init,
+      redirect: 'manual',
+      headers: { 'CF-Connecting-IP': '192.0.2.2', ...init.headers },
+    });
+  const ticket = await mintGateToken(persistent, signing, 'ticket', 300);
+  const redeem = (token) =>
+    send('/__gate', {
+      method: 'POST',
+      headers: { Origin: base, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ ticket: token }),
+    });
+  const accepted = await redeem(ticket);
+  assert.equal(accepted.status, 303);
+  const issued = accepted.headers.get('Set-Cookie');
+  assert.ok(issued.endsWith('Max-Age=' + PERSISTENT_COOKIE_SECONDS));
+  const cookie = issued.split(';')[0];
+  assert.ok(cookie.startsWith(GATE_COOKIE + '=0.'));
+  assert.equal((await redeem(ticket)).status, 401);
+  assert.equal((await redeem(cookie.slice(GATE_COOKIE.length + 1))).status, 401);
+  const html = await send('/api/private', { headers: { Cookie: cookie, Accept: 'text/html' } });
+  assert.equal(html.headers.get('Set-Cookie'), issued);
+  assert.equal((await html.json()).cookie, undefined);
+  const old = await mintGateToken(profile, signing, 'session', 86400);
+  const migrated = await send('/', {
+    headers: { Cookie: GATE_COOKIE + '=' + old, Accept: 'text/html' },
+  });
+  assert.ok(migrated.headers.get('Set-Cookie').startsWith(GATE_COOKIE + '=0.'));
+  await migrated.arrayBuffer();
+  const bytes = crypto.getRandomValues(new Uint8Array(65536));
+  const echo = await send('/echo', { method: 'POST', headers: { Cookie: cookie }, body: bytes });
+  assert.deepEqual(new Uint8Array(await echo.arrayBuffer()), bytes);
+  const local = new URL(await runtime.ready);
+  local.protocol = 'wss:';
+  local.pathname = '/socket';
+  const socket = new WebSocket(local, {
+    headers: { Host: 'private.example.com', Cookie: cookie, Authorization: 'Bearer app-token' },
+    rejectUnauthorized: false,
+  });
+  t.after(() => socket.terminate());
+  await once(socket, 'open');
+  socket.send('persistent session socket');
+  const [message] = await once(socket, 'message');
+  assert.equal(message.toString(), 'persistent session socket');
+  socket.close(1000);
+  await once(socket, 'close');
 });

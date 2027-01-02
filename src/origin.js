@@ -66,7 +66,7 @@ export function upstreamHeaders(request, environment) {
   return headers;
 }
 
-export async function proxyRequest(request, environment, origin, fetchUpstream) {
+export async function proxyRequest(request, environment, origin, fetchUpstream, gateCookie = null) {
   const target = new URL(request.url);
   target.protocol = origin.protocol;
   target.host = origin.host;
@@ -124,6 +124,7 @@ export async function proxyRequest(request, environment, origin, fetchUpstream) 
       if (!new RegExp('(?:^|,\\s*)' + GATE_COOKIE + '\\s*=', 'i').test(cookie.trim()))
         headers.append('Set-Cookie', cookie);
   }
+  if (gateCookie) headers.append('Set-Cookie', gateCookie);
   headers.set('Cache-Control', 'private, no-store, no-transform');
   headers.delete('CDN-Cache-Control');
   headers.delete('Cloudflare-CDN-Cache-Control');

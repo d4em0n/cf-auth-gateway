@@ -281,10 +281,10 @@ export function validateProfile(profile) {
       profile.edgeAuth.sessionSeconds !== undefined &&
       (!profile.edgeAuth.browser ||
         !Number.isInteger(profile.edgeAuth.sessionSeconds) ||
-        profile.edgeAuth.sessionSeconds < 60 ||
+        (profile.edgeAuth.sessionSeconds !== 0 && profile.edgeAuth.sessionSeconds < 60) ||
         profile.edgeAuth.sessionSeconds > 2592000)
     )
-      throw new Error('edgeAuth.sessionSeconds requires browser mode and 60..2592000 seconds');
+      throw new Error('edgeAuth.sessionSeconds requires browser mode and 0 or 60..2592000 seconds');
   }
   const privateMode = profile.edgeAuth && !profile.edgeAuth.native;
 

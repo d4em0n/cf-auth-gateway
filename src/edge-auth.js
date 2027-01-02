@@ -3,6 +3,7 @@ export const EDGE_KEY_HEADER = 'X-CF-Gateway-Key';
 export const GATE_COOKIE = '__Host-cf-gateway';
 export const GATE_PATH = '/__gate';
 export const TICKET_SECONDS = 600;
+export const PERSISTENT_COOKIE_SECONDS = 400 * 86400;
 const KEY = /^[A-Za-z0-9._~-]{32,256}$/;
 const TOKEN = /^(\d{1,12})\.([a-f0-9]{32})\.([a-f0-9]{64})$/;
 const encoder = new TextEncoder();
@@ -64,16 +65,17 @@ async function sign(profile, secret, kind, expires, nonce) {
 }
 
 export async function mintGateToken(profile, secret, kind, lifetime) {
+  const persistent = kind === 'session' && lifetime === 0 && profile.edgeAuth?.sessionSeconds === 0;
   if (
     typeof secret !== 'string' ||
     !KEY.test(secret) ||
     !['ticket', 'session'].includes(kind) ||
     !Number.isInteger(lifetime) ||
-    lifetime < 1 ||
+    (lifetime < 1 && !persistent) ||
     lifetime > (kind === 'ticket' ? TICKET_SECONDS : 2592000)
   )
     throw new Error('Invalid gate signing parameters');
-  const expires = now() + lifetime;
+  const expires = persistent ? 0 : now() + lifetime;
   const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
   return expires + '.' + nonce + '.' + (await sign(profile, secret, kind, expires, nonce));
 }
@@ -82,7 +84,13 @@ async function verify(profile, secret, kind, value, maxLifetime) {
   const m = typeof value === 'string' && TOKEN.exec(value);
   if (!m) return null;
   const expires = Number(m[1]);
-  if (!Number.isSafeInteger(expires) || expires <= now() || expires > now() + maxLifetime)
+  const persistent = kind === 'session' && maxLifetime === 0 && m[1] === '0';
+  // Still-valid timed sessions can migrate when persistent mode is enabled.
+  const timedLimit = maxLifetime === 0 ? 2592000 : maxLifetime;
+  if (
+    !Number.isSafeInteger(expires) ||
+    (!persistent && (expires <= now() || expires > now() + timedLimit))
+  )
     return null;
   const expected = await sign(profile, secret, kind, expires, m[2]);
   return (await equalSecret(m[3], expected)) ? { expires, nonce: m[2] } : null;
@@ -152,6 +160,37 @@ export async function authorizeEdge(request, profile, environment) {
       : 'invalid';
   }
   return 'absent';
+}
+
+function sessionCookie(session, lifetime) {
+  return `${GATE_COOKIE}=${session}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${lifetime || PERSISTENT_COOKIE_SECONDS}`;
+}
+
+export async function renewBrowserCookie(request, profile, environment) {
+  if (
+    !profile.edgeAuth?.browser ||
+    profile.edgeAuth.sessionSeconds !== 0 ||
+    request.method !== 'GET' ||
+    request.headers.get('Upgrade')?.trim().toLowerCase() === 'websocket' ||
+    request.headers.has(EDGE_KEY_HEADER) ||
+    !(
+      request.headers.get('Sec-Fetch-Mode') === 'navigate' ||
+      request.headers
+        .get('Accept')
+        ?.split(',')
+        .some((type) => type.trim() === 'text/html')
+    )
+  )
+    return null;
+  // Fetch metadata chooses renewal frequency, never permission to mint a session.
+  const { gate } = cookieParts(request);
+  const secret = browserSecret(environment);
+  if (gate.length !== 1 || !secret) return null;
+  const verified = await verify(profile, secret, 'session', gate[0], 0);
+  if (!verified) return null;
+  const session =
+    verified.expires === 0 ? gate[0] : await mintGateToken(profile, secret, 'session', 0);
+  return sessionCookie(session, 0);
 }
 
 function gateResponse(body, status, headers = {}) {
@@ -303,7 +342,7 @@ export async function handleBrowserGate(request, profile, environment) {
   const session = await mintGateToken(profile, secret, 'session', lifetime);
   return gateResponse(null, 303, {
     Location: safeNext(params.get('next'), url.origin),
-    'Set-Cookie': `${GATE_COOKIE}=${session}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${lifetime}`,
+    'Set-Cookie': sessionCookie(session, lifetime),
   });
 }
 

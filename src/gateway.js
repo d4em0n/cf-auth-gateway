@@ -5,7 +5,13 @@ import { checkRateLimit } from './rate-limit.js';
 import { wasRecognized } from './recognition.js';
 import { createFirstUseValidator } from './first-use.js';
 import { enforceRequestContract } from './request-contract.js';
-import { authorizeEdge, GATE_PATH, gateRedirect, handleBrowserGate } from './edge-auth.js';
+import {
+  authorizeEdge,
+  GATE_PATH,
+  gateRedirect,
+  handleBrowserGate,
+  renewBrowserCookie,
+} from './edge-auth.js';
 import { effectiveRequestContract } from './request-contract-profile.js';
 
 function deny(status, message) {
@@ -104,7 +110,8 @@ export function createGateway(profileDefinition, { fetchUpstream = fetch } = {})
         if (outer === 'unavailable') return deny(503, 'Edge authentication unavailable');
         if (outer === 'valid') {
           // Edge-authorized requests do not use application-specific parsers or validators.
-          return proxyRequest(request, environment, origin, fetchUpstream);
+          const cookie = await renewBrowserCookie(request, profile, environment);
+          return proxyRequest(request, environment, origin, fetchUpstream, cookie);
         }
         if (outer === 'invalid') {
           // An invalid supplied credential never downgrades to native compatibility.

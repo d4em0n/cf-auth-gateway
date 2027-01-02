@@ -6,6 +6,7 @@ edgeAuth:
   browser: true
   header: true
   native: false
+  sessionSeconds: 0
 routes:
   - access: public
     native: true
